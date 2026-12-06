@@ -1,4 +1,4 @@
-name: Improve coverage of December 2026 service days
+name: Build expanded southwest passenger network timetables
 on:
   workflow_dispatch:
   push:
