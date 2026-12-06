@@ -1,0 +1,36 @@
+name: Build public station map coordinates
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/map.yml'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch public passenger stops
+        run: |
+          mkdir -p /tmp/rail-fv /tmp/rail-rv
+          curl --fail --location --retry 2 --max-time 180 https://download.gtfs.de/germany/fv_free/latest.zip -o /tmp/fv.zip
+          curl --fail --location --retry 2 --max-time 180 https://download.gtfs.de/germany/rv_free/latest.zip -o /tmp/rv.zip
+          unzip -q /tmp/fv.zip stops.txt -d /tmp/rail-fv
+          unzip -q /tmp/rv.zip stops.txt -d /tmp/rail-rv
+      - name: Build map data
+        run: node tools/build-map.js /tmp/rail-fv /tmp/rail-rv data/map-geometry.js
+      - name: Publish validated coordinates
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/map-geometry.js
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Bundle public passenger station map coordinates"
+          git pull --rebase origin main
+          git push origin HEAD:main
