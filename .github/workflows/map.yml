@@ -12,7 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,11 +27,15 @@ jobs:
           unzip -q /tmp/rv.zip stops.txt -d /tmp/rail-rv
       - name: Build map data
         run: node tools/build-map.js /tmp/rail-fv /tmp/rail-rv data/map-geometry.js
-      - name: Publish validated coordinates
+      - name: Rebuild display geometry from the newly matched passenger stops
+        run: |
+          python3 scripts/build-rail-paths.py
+          node -e "const fs=require('fs');const data=JSON.parse(fs.readFileSync('data/rail-paths.json','utf8'));fs.writeFileSync('data/rail-paths.js','window.RAIL_PATHS='+JSON.stringify(data)+';\\n');"
+      - name: Publish validated coordinates and display geometry
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/map-geometry.js
+          git add data/map-geometry.js data/rail-paths.json data/rail-paths.js
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Bundle public passenger station map coordinates"
           git pull --rebase origin main
