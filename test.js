@@ -21,3 +21,12 @@ const p={type:'RE',line:'RE test',path:['KO','KM','KG','WI'],stops:['KO','WI'],s
 const cap=new R.Engine();const q={id:'X',line:'RE',plan:[{id:'KO'},{id:'K'}],phase:'station',station:'KO',track:1,causes:[]};const r={...q,id:'Y',track:null,causes:[]};cap.trains=[q,r];cap.trackOverrides.KO=1;assert(!cap.assignTrack(r,'KO')&&r.trackWait);cap.trackOverrides.KO=2;assert(cap.assignTrack(r,'KO')&&r.track===2);
 }
 console.log('PASS: coupled short turn, scheduled return at extra call, station saturation');
+
+{
+const shared=[...R.mosel].reverse();
+const north=(branch,line,block)=>{const path=[...branch,...shared.slice(1)];const stops=[path[0],'TR','KGD','KO'];const plan=R.makePlan(path,stops,'RE',0);return {type:'RE',line,name:line,block,path,stops,start:600-plan.find(p=>p.id==='TR').dep,times:plan.map(p=>[p.arr,p.dep])};};
+const ns=[north([...R.saar].reverse(),'RE1','a'),north(['WB','IG','KC','KH','TS','TR'],'RE11','b')];const terminal=ns[0].start+ns[0].times.at(-1)[0];const ss=ns.map((p,i)=>{const path=[...p.path].reverse();const pl=R.makePlan(path,p.stops,'RE',0);return {...p,block:'return'+i,path,start:terminal+10,times:pl.map(q=>[q.arr,q.dep])};});
+const all=[...ns,...ss],links=R.linkTrips(all);assert(links.next[0]===2&&links.next[1]===3,"paired fixed link");
+const sim=new R.Engine(all);sim.settings.automatic=false;sim.advance(245);const lead=sim.activeTrains.find(q=>q.coupledPartner);assert(lead,"coupled");assert(sim.planReturn(lead,'KGD','scheduled'),"shared turn");assert(sim.trainFault(lead,'Technische Störung am Zug',75),"late fault");sim.advance(240);const f=sim.registry.get('D0-2'),g=sim.registry.get('D0-3');assert(f&&g&&f.turnedFrom&&g.turnedFrom,"both use actual next trip");assert(f.origin==='KGD'&&g.origin==='KGD',"short origin");assert(f.actual.KGD.dep>=lead.finished+10,"turnaround");assert(f.vehicle===lead.vehicle,"same vehicle");assert(f.causes.includes('Verspätung aus vorheriger Fahrt'),"cause");
+}
+console.log('PASS: coupled scheduled short turn and inherited delay');
