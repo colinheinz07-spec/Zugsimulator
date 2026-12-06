@@ -1,4 +1,4 @@
-name: Build available December 2026 service days
+name: Improve coverage of December 2026 service days
 on:
   workflow_dispatch:
   push:
