@@ -22,3 +22,6 @@ DELFI GTFS (CC BY 4.0) vom Portal laden, ZIP entpacken. Auf einem Rechner mit No
 
 ## Fahrplanabdeckung
 Die Originaldaten werden automatisch geladen; 5.–31.12.2026 waren beim letzten verifizierten Import enthalten. Der Import ist unvollständig. Köln Messe/Deutz und Köln Hbf sowie die Flughafenbahnhöfe werden im Modell jeweils zusammengefasst. ICE-Zuordnung bei fehlenden Zwischenhalten kann aus der Fahrzeit geschätzt werden und wird gekennzeichnet. Weitere Halte können nur als Sollzeit in den Details erscheinen. Keine exakten Fahrzeugumläufe oder reale Infrastruktursteuerung. Importprotokolle dokumentieren verworfene Kandidaten, darunter auch Fahrten anderer Korridore.
+
+## Version 0.5 – Südwestnetz
+130 Modellstationen einschließlich Moselstrecke Koblenz–Trier, Saarstrecke Trier–Saarbrücken, Pfalzstrecke Saarbrücken–Mannheim, Trier–Wasserbillig, Trierer Weststrecke sowie Mainz–Worms–Mannheim. Schematische Darstellung, keine exakten Gleispläne. Der Import erhält Start und Ziel der vollständigen Quellfahrt und modelliert den eindeutig zugeordneten Ausschnitt. Originalzeiten an modellierten Halten, interpolierte Durchfahrtzeiten; nicht jede Fahrtrasse eindeutig aus GTFS bestimmbar. RE 1/11 werden derzeit getrennt simuliert (keine echte Flügelung/Kupplung). Neue Originaldaten erst nach erfolgreichem GitHub-Import verfügbar. Lokale App, kein Cloudflare.
