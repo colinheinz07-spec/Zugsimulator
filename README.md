@@ -19,3 +19,6 @@ Fahrzeuge werden innerhalb eines simulierten Betriebstags nach Linie und Gegenri
 
 ## Lokaler Fahrplanimport 2026
 DELFI GTFS (CC BY 4.0) vom Portal laden, ZIP entpacken. Auf einem Rechner mit Node.js: `node tools/gtfs-convert.js /pfad/zum/gtfs 2026-12-06 fahrplan-2026.json`. Dann JSON im Importdialog öffnen. Nur eindeutig zuordenbare Fahrten mit bekannten Modellhalten werden übernommen; andere werden ausgelassen. Zwischenzeiten ohne Halt werden interpoliert. Ein ausgewählter Betriebstag wird wiederholt, externe Streckenabschnitte fehlen. Echter Feed konnte in der Entwicklungsumgebung nicht heruntergeladen werden; Konverterkern und Import mit synthetischen Testdaten geprüft. Die Demo bleibt standardmäßig aktiv. Kein Cloudflare nötig.
+
+## Fahrplanabdeckung
+Die Originaldaten werden automatisch geladen; 5.–31.12.2026 waren beim letzten verifizierten Import enthalten. Der Import ist unvollständig. Köln Messe/Deutz und Köln Hbf sowie die Flughafenbahnhöfe werden im Modell jeweils zusammengefasst. ICE-Zuordnung bei fehlenden Zwischenhalten kann aus der Fahrzeit geschätzt werden und wird gekennzeichnet. Weitere Halte können nur als Sollzeit in den Details erscheinen. Keine exakten Fahrzeugumläufe oder reale Infrastruktursteuerung. Importprotokolle dokumentieren verworfene Kandidaten, darunter auch Fahrten anderer Korridore.
