@@ -1,4 +1,4 @@
-name: Build December 2026 timetables
+name: Build available December 2026 service days
 on:
   workflow_dispatch:
   push:
@@ -10,7 +10,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,5 +31,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/timetable.js
           if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Bundle public December 2026 timetable data"
+          git commit -m "Bundle public December 2026 service calendars"
           git push origin HEAD:main
