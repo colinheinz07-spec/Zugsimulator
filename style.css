@@ -23,3 +23,5 @@ header{position:static;padding:9px 14px}
 .stat b{font-size:19px}
 #delayLegend{color:var(--text)}
 @media(max-width:700px){main{gap:7px;padding:8px}header h1{font-size:21px}.clock strong{font-size:24px}.notice{font-size:10px;padding:5px 8px}.viewNav button{font-size:12px;padding:7px 10px}.stats{gap:4px}.stat{padding:5px 4px}.stat b{font-size:16px}.stat small{font-size:9px;line-height:1.15;display:block}.mapPanel .heading{margin-bottom:5px}#map{height:clamp(330px,49vh,540px)}.panel{padding:9px}.geoToolbar button{padding:5px 7px;font-size:11px}}
+
+.consoleBar{position:sticky;top:0;z-index:5;background:var(--bg);padding:4px 0}.consoleBar .viewNav{position:static;padding-bottom:0}.stationHeader{top:102px}.controlGroup{margin:12px 0;border:1px solid var(--line);border-radius:8px;padding:8px}.controlGroup summary{cursor:pointer;font-weight:650;padding:4px}.controlGroup[open] summary{margin-bottom:8px}
