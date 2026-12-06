@@ -5,3 +5,7 @@ const ops=new R.Engine();ops.settings.automatic=false;const m=ops.activeTrains.f
 const end=new R.Engine();end.settings.automatic=false;const chosen=end.activeTrains.find(t=>end.endTargets(t).some(p=>p.id!==t.station));const dest=end.endTargets(chosen).find(p=>p.id!==chosen.station).id;assert(end.planEnd(chosen,dest));end.advance(200);assert.equal(chosen.phase,'cancelled');assert.equal(chosen.destination,dest);
 const wx=new R.Engine();wx.settings.automatic=false;wx.setWeather('snow','Moselstrecke',3,180);wx.advance(180);assert(wx.events.length>0);assert(wx.events.every(e=>R.segments[e.segment].type==='Moselstrecke'));assert.equal(wx.weather,null);
 console.log('PASS: train fault/recovery, scheduled termination, regional weather');
+
+const door=new R.Engine();door.settings.automatic=false;const stopped=door.activeTrains.find(t=>t.phase==='station');assert(door.trainFault(stopped,'Türstörung am Zug',7));const place=stopped.station;door.advance(6);assert.equal(stopped.phase,'station');assert.equal(stopped.station,place);assert(door.clearFault(stopped));
+const dwell=new R.Engine();dwell.random=()=>.95;const stop={arr:dwell.time-10,dep:dwell.time-5,stop:true};assert.equal(dwell.dwell({type:'RE',causes:[]},stop),2);dwell.settings.traffic='holiday';dwell.random=()=>.1;assert.equal(dwell.dwell({type:'RE',causes:[]},stop),3);
+console.log('PASS: door fault, manual recovery and variable dwell');
