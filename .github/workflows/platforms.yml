@@ -1,0 +1,40 @@
+name: Import public passenger platform observations
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/platforms.yml'
+      - 'tools/build-platforms.js'
+permissions:
+  contents: write
+concurrency:
+  group: passenger-platform-build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch public timetable feeds
+        run: |
+          mkdir -p /tmp/rail-fv /tmp/rail-rv
+          curl --fail --location --retry 2 --max-time 180 https://download.gtfs.de/germany/fv_free/latest.zip -o /tmp/fv.zip
+          curl --fail --location --retry 2 --max-time 180 https://download.gtfs.de/germany/rv_free/latest.zip -o /tmp/rv.zip
+          unzip -q /tmp/fv.zip -d /tmp/rail-fv
+          unzip -q /tmp/rv.zip -d /tmp/rail-rv
+      - name: Import observed public platform codes
+        run: node tools/build-platforms.js /tmp/rail-fv /tmp/rail-rv
+      - name: Publish passenger platform dataset
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/platforms.js
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Update public passenger platform observations"
+          git pull --rebase origin main
+          git push origin HEAD:main
