@@ -7,7 +7,7 @@ function geometryNotice(){const text=map.pathCount+' / '+map.stats.segments+' Ab
 geometryNotice();
 function loadRouteGeometry(data){const count=map.loadPaths(data);geometryNotice();return count;}
 $('routeFile').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>15e6)throw Error('Datei zu groß');const data=JSON.parse(await file.text());if(!data.paths||typeof data.paths!=='object')throw Error('JSON benötigt paths');const count=loadRouteGeometry(data);if(!count)throw Error('Keine passenden Streckenabschnitte');try{localStorage.setItem('rail-paths-v1',JSON.stringify(data));}catch(_){} }catch(err){$('routeStatus').textContent='Import fehlgeschlagen: '+err.message;}};
-try{const cached=localStorage.getItem('rail-paths-v1');if(cached)loadRouteGeometry(JSON.parse(cached));}catch(_){}
+try{const cached=localStorage.getItem('rail-paths-v1');if(cached){const data=JSON.parse(cached);if(Object.keys(data.paths||{}).length>map.pathCount)loadRouteGeometry(data);}}catch(_){}
 fetch('data/rail-paths.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(data=>{if(data&&Object.keys(data.paths||{}).length>=map.pathCount)loadRouteGeometry(data);}).catch(()=>{});
 const favorites=['K','B','KO','TR','MA','SB','F','MH','M','WB'];
 $('stationFavorites').innerHTML=favorites.filter(id=>R.stations[id]).map(id=>'<button type="button" data-station="'+id+'">'+esc(R.stations[id])+'</button>').join('');
