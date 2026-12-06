@@ -30,3 +30,10 @@ const all=[...ns,...ss],links=R.linkTrips(all);assert(links.next[0]===2&&links.n
 const sim=new R.Engine(all);sim.settings.automatic=false;sim.advance(245);const lead=sim.activeTrains.find(q=>q.coupledPartner);assert(lead,"coupled");assert(sim.planReturn(lead,'KGD','scheduled'),"shared turn");assert(sim.trainFault(lead,'Technische Störung am Zug',75),"late fault");sim.advance(240);const f=sim.registry.get('D0-2'),g=sim.registry.get('D0-3');assert(f&&g&&f.turnedFrom&&g.turnedFrom,"both use actual next trip");assert(f.origin==='KGD'&&g.origin==='KGD',"short origin");assert(f.actual.KGD.dep>=lead.finished+10,"turnaround");assert(f.vehicle===lead.vehicle,"same vehicle");assert(f.causes.includes('Verspätung aus vorheriger Fahrt'),"cause");
 }
 console.log('PASS: coupled scheduled short turn and inherited delay');
+
+{
+const slowSpec={type:'RB',line:'RB Test',name:'RB',path:['K','S','M'],stops:['K','M'],start:360,times:[[0,0],[20,20],[40,40]]},fastSpec={...slowSpec,type:'ICE',line:'ICE Test',name:'ICE',start:364,times:[[0,0],[8,8],[16,16]]};
+const o=new R.Engine([slowSpec,fastSpec]);o.settings.automatic=false;o.advance(5);const slow=o.registry.get('D0-0'),quick=o.registry.get('D0-1');assert(slow&&quick,'both trains');assert(o.trainFault(slow,'Technische Störung am Zug',50));o.advance(30);assert(quick.causes.includes('Technische Störung an einem anderen Zug'),'secondary cause');assert(quick.actual.M||quick.station==='S','virtual pass completes');
+const s=new R.Engine([{...slowSpec,start:361},{...fastSpec,start:361}]);s.settings.automatic=false;s.advance(4);const local=s.registry.get('D0-0'),express=s.registry.get('D0-1');assert(express.actual.K.dep<=local.actual.K?.dep||local.phase==='station','express departs first');
+}
+console.log('PASS: abstract passing, secondary delay reason and train priority');
