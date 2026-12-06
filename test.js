@@ -48,3 +48,13 @@ console.log('PASS: calendar snapshot without historical backlog and shared delay
 const p={type:'NJ',line:'NJ',name:'Nightjet',path:['K','S','M'],stops:['K','M'],start:1435,times:[[0,0],[20,20],[40,40]]};const date='2026-12-14';const x=new R.Engine({date,startMinute:0,days:{[date]:{trips:[]},'2026-12-13':{trips:[p]}}});assert.equal(x.time,0);assert(x.activeTrains.some(q=>q.type==='NJ'&&q.phase==='moving'));x.settings.automatic=false;x.setWeather('snow','all',4,60);x.advance(45);assert(x.events.filter(q=>q.weather).length>5);assert(x.events.some(q=>q.weather&&q.reason==='Schneefall'));x.stopWeather();assert.equal(x.weather,null);const y=new R.Engine({date,startMinute:1439,days:{[date]:{trips:[]}}});y.advance(1);assert(y.exhausted);
 }
 console.log('PASS: midnight, previous-day Nightjet, extreme simulated snow and calendar limit');
+
+// Regression: published stop names and the cross-corridor passenger service via Ehrang Ort.
+{
+ const G=require('./tools/gtfs-convert.js');assert.equal(G.station('Burbach Mitte'),'BM');assert.equal(G.station('Trier-Ehrang Ort'),'EO');
+ const info={type:'RB',line:'RB 71',name:'RB 71'};
+ for(const ids of [["SW","QU","EO","TH","PF","TR","TS","KH","SG","LT","BM","BB","SB","HO"],["HO","SB","BB","BM","LT","SG","KH","TS","TR","PF","TH","EO","QU","SW"],["KO","EO","TH","PF","TR"]]){
+  const rows=ids.map((id,i)=>({id,name:R.stations[id],seq:i,arr:600+i*60,dep:600+i*60}));const p=G.convertTrip(rows,info,R);assert(p);assert.equal(p.path[0],ids[0]);assert.equal(p.path.at(-1),ids.at(-1));assert.equal(p.stops.length,ids.length);R.validateImport({date:'2026-12-07',trips:[p]});
+ }
+}
+console.log('PASS: GTFS Burbach alias and full Ehrang Ort passenger routes in both directions');
