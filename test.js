@@ -43,3 +43,8 @@ const p={type:'RE',line:'RE Test',name:'RE',path:['K','S','M'],stops:['K','M'],s
 const day='2026-12-06',prior='2026-12-05';const c=new R.Engine({date:day,days:{[day]:{trips:[p]},[prior]:{trips:[p]}}});assert.equal(c.time,360);assert.equal(c.activeTrains.length,1);assert.equal(c.activeTrains[0].delay,0);assert.equal(c.activeTrains[0].phase,'moving');assert.equal(c.activeTrains[0].id,'D0-0');assert.equal(c.registry.get('D-1-0').phase,'finished');assert.equal(c.trains.length,1);assert.equal(new Set([0,5,15,30,60,120,180].map(R.delayColor)).size,7);
 }
 console.log('PASS: calendar snapshot without historical backlog and shared delay colors');
+
+{
+const p={type:'NJ',line:'NJ',name:'Nightjet',path:['K','S','M'],stops:['K','M'],start:1435,times:[[0,0],[20,20],[40,40]]};const date='2026-12-14';const x=new R.Engine({date,startMinute:0,days:{[date]:{trips:[]},'2026-12-13':{trips:[p]}}});assert.equal(x.time,0);assert(x.activeTrains.some(q=>q.type==='NJ'&&q.phase==='moving'));x.settings.automatic=false;x.setWeather('snow','all',4,60);x.advance(45);assert(x.events.filter(q=>q.weather).length>5);assert(x.events.some(q=>q.weather&&q.reason==='Schneefall'));x.stopWeather();assert.equal(x.weather,null);const y=new R.Engine({date,startMinute:1439,days:{[date]:{trips:[]}}});y.advance(1);assert(y.exhausted);
+}
+console.log('PASS: midnight, previous-day Nightjet, extreme simulated snow and calendar limit');
