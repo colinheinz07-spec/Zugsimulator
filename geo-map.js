@@ -51,7 +51,7 @@ function end(e){const p=xy(e),tap=pointers.size===1&&!dragged&&e.type==='pointer
 canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);
 if(root.ResizeObserver)new root.ResizeObserver(resize).observe(canvas);else root.addEventListener('resize',resize);
 resize();
-return {render(sim,selected){snapshot={sim,selected};requestDraw();},setView,focusStation(id){if(!world[id])return false;center=world[id].slice();scale=Math.max(scale,2**12);requestDraw();return true;},refresh(){resize();requestDraw();},loadPaths(data){paths=compilePaths(data,R,points);requestDraw();return Object.keys(paths).length;},get pathCount(){return Object.keys(paths).length;},setModelVisible(v){showModel=!!v;requestDraw();},zoomBy(v){zoomAt(width/2,height/2,v);},stats:{known:known.size,total:Object.keys(R.stations).length,positioned:Object.keys(points).length,segments:segments.length}};
+return {render(sim,selected){snapshot={sim,selected};requestDraw();},setView,focusStation(id){if(!world[id])return false;center=world[id].slice();scale=Math.max(scale,2**12);requestDraw();return true;},refresh(){resize();requestDraw();},loadPaths(data){const next=compilePaths(data,R,points),n=Object.keys(next).length;if(n){paths=next;requestDraw();}return n;},get pathCount(){return Object.keys(paths).length;},setModelVisible(v){showModel=!!v;requestDraw();},zoomBy(v){zoomAt(width/2,height/2,v);},stats:{known:known.size,total:Object.keys(R.stations).length,positioned:Object.keys(points).length,segments:segments.length}};
 }
 const api={merc,inverse,coordinates,fit,pathMetric,pathAt,compilePaths,create};if(typeof module!=='undefined')module.exports=api;else root.RailGeoMap=api;
 })(globalThis);
