@@ -1,4 +1,4 @@
-# Zug Simulator 0.1
+# Zug Simulator 0.2
 
 Lokaler Browserprototyp ohne Cloudflare, Backend oder Live-Anbindung. In SPCK Repository klonen und index.html in der Vorschau öffnen.
 
@@ -13,3 +13,9 @@ node test.js prüft Sperrung, Verspätung, Wiederfreigabe und Tageswechsel. iOS/
 
 ## Nächster Schritt
 Öffentliche Sollfahrplandaten mit geprüften Nutzungsbedingungen und Verkehrstagen importieren. DELFI: https://www.opendata-oepnv.de/ht/de/organisation/delfi/startseite
+
+## Version 0.2
+Fahrzeuge werden innerhalb eines simulierten Betriebstags nach Linie und Gegenrichtung zu Modellumläufen verknüpft. Mindestwendezeit 10 Minuten als Annahme. Verspätungen aus vorheriger Fahrt, Soll-/Ist-Fahrplan, Fahrzeug-ID, Folgefahrt und vorzeitige Wenden an gemeinsamen Modellhalten. Keine echten Fahrzeugumlaufpläne oder betriebliche Freigaben.
+
+## Lokaler Fahrplanimport 2026
+DELFI GTFS (CC BY 4.0) vom Portal laden, ZIP entpacken. Auf einem Rechner mit Node.js: `node tools/gtfs-convert.js /pfad/zum/gtfs 2026-12-06 fahrplan-2026.json`. Dann JSON im Importdialog öffnen. Nur eindeutig zuordenbare Fahrten mit bekannten Modellhalten werden übernommen; andere werden ausgelassen. Zwischenzeiten ohne Halt werden interpoliert. Ein ausgewählter Betriebstag wird wiederholt, externe Streckenabschnitte fehlen. Echter Feed konnte in der Entwicklungsumgebung nicht heruntergeladen werden; Konverterkern und Import mit synthetischen Testdaten geprüft. Die Demo bleibt standardmäßig aktiv. Kein Cloudflare nötig.
