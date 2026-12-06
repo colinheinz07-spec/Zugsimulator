@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/timetable.yml'
+      - 'tools/gtfs-convert.js'
+      - 'tools/build-timetable.js'
 concurrency:
   group: timetable-build
   cancel-in-progress: false
