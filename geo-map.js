@@ -19,7 +19,7 @@ const ctx=canvas.getContext('2d');const {points,known}=coordinates(R,geo);const 
 const segments=Object.values(R.segments).filter(s=>world[s.a]&&world[s.b]);
 let width=0,height=0,ratio=1,center=[0,0],scale=1,snapshot=null,frame=0,initialized=false,hit=[],mode='germany',dragged=false,gesture=null;
 const tiles=new Map(),pointers=new Map(),major=new Set(['K','B','KO','F','MA','TR','SB','MH','WB','M','L','S','A','CO','WT','BU','SG','KLH','NW','WO','BI','HO','SL','MR','TW']);
-const color=t=>t.delay>=15?'#e65367':t.delay>=5?'#e8a43a':'#159f74';
+const color=t=>root.Rail.delayColor(t.delay);
 const project=p=>[width/2+(p[0]-center[0])*scale,height/2+(p[1]-center[1])*scale];
 const unproject=(x,y)=>[center[0]+(x-width/2)/scale,center[1]+(y-height/2)/scale];
 function setView(which){mode=which;let bounds=GERMANY;if(which==='network'){const vals=Object.values(points);bounds=[[Math.min(...vals.map(p=>p[0])),Math.min(...vals.map(p=>p[1]))],[Math.max(...vals.map(p=>p[0])),Math.max(...vals.map(p=>p[1]))]];}const v=fit(bounds,width,height,36);center=v.center;scale=clamp(v.scale,16,2**17);requestDraw();}

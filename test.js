@@ -37,3 +37,9 @@ const o=new R.Engine([slowSpec,fastSpec]);o.settings.automatic=false;o.advance(5
 const s=new R.Engine([{...slowSpec,start:361},{...fastSpec,start:361}]);s.settings.automatic=false;s.advance(4);const local=s.registry.get('D0-0'),express=s.registry.get('D0-1');assert(express.actual.K.dep<=local.actual.K?.dep||local.phase==='station','express departs first');
 }
 console.log('PASS: abstract passing, secondary delay reason and train priority');
+
+{
+const p={type:'RE',line:'RE Test',name:'RE',path:['K','S','M'],stops:['K','M'],start:340,times:[[0,0],[30,30],[60,60]]};
+const day='2026-12-06',prior='2026-12-05';const c=new R.Engine({date:day,days:{[day]:{trips:[p]},[prior]:{trips:[p]}}});assert.equal(c.time,360);assert.equal(c.activeTrains.length,1);assert.equal(c.activeTrains[0].delay,0);assert.equal(c.activeTrains[0].phase,'moving');assert.equal(c.activeTrains[0].id,'D0-0');assert.equal(c.registry.get('D-1-0').phase,'finished');assert.equal(c.trains.length,1);assert.equal(new Set([0,5,15,30,60,120,180].map(R.delayColor)).size,7);
+}
+console.log('PASS: calendar snapshot without historical backlog and shared delay colors');
