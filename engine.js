@@ -73,7 +73,7 @@ class Engine{
  if(!q||q.phase!=='station'||q.station!==w.gate||q.wingDone){if(this.time>=t.ready)this.cause(t,'Warten auf Zugteil');continue;}
  const lead=t.id===w.leaderId?t:q,follow=lead===t?q:t;
  const order=w.south?['RE1','RE11']:(follow.arrival<=lead.arrival?['RE11','RE1']:['RE1','RE11']);
- const ready=Math.max(lead.ready,follow.ready,this.time);
+ const ready=Math.max(lead.ready,follow.ready,this.time,w.south?this.time:Math.max(lead.arrival,follow.arrival)+2);
  lead.ready=follow.ready=ready;lead.coupledPartner=follow.id;follow.coupledTo=lead.id;lead.wingOrder=follow.wingOrder=order;
  lead.coupleWait=follow.coupleWait=false;
  this.note('RE1 + RE11 vereinigt (Modell): '+order.join(' / ')+' in '+stations[w.gate]);
