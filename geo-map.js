@@ -9,7 +9,7 @@ const RAD=Math.PI/180,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const merc=point=>{const lat=clamp(point[0],-85,85)*RAD;return [(point[1]+180)*256/360,(1-Math.log(Math.tan(Math.PI/4+lat/2))/Math.PI)*128];};
 const inverse=p=>[Math.atan(Math.sinh(Math.PI*(1-2*p[1]/256)))/RAD,p[0]/256*360-180];
 const GERMANY=[[47.1,5.65],[55.15,15.35]];
-const fallback={K:[50.943,6.958],S:[50.793,7.203],M:[50.444,7.825],L:[50.372,8.096],A:[50.052,8.571],F:[50.107,8.663],B:[50.732,7.097],BG:[50.684,7.158],R:[50.579,7.231],AN:[50.432,7.406],KO:[50.350,7.588],BO:[50.230,7.590],GO:[50.151,7.711],OW:[50.104,7.731],BA:[50.057,7.768],BI:[49.967,7.884],I:[49.976,8.055],MA:[50.002,8.259],RU:[49.994,8.413],CO:[50.152,7.167],BU:[50.056,7.133],WT:[49.962,6.914],SW:[49.823,6.736],QU:[49.824,6.67],TH:[49.797,6.69],TR:[49.756,6.652],KH:[49.708,6.593],IG:[49.710,6.554],WB:[49.713,6.498],TW:[49.751,6.626],SG:[49.609,6.556],MR:[49.442,6.637],SL:[49.326,6.750],SB:[49.241,6.990],HO:[49.329,7.337],KLH:[49.436,7.769],NW:[49.350,8.139],LU:[49.477,8.437],MH:[49.479,8.469],WO:[49.634,8.356],FT:[49.535,8.350]};
+const fallback={K:[50.943,6.958],S:[50.793,7.203],M:[50.444,7.825],L:[50.372,8.096],A:[50.052,8.571],F:[50.107,8.663],B:[50.732,7.097],BG:[50.684,7.158],R:[50.579,7.231],AN:[50.432,7.406],KO:[50.350,7.588],BO:[50.230,7.590],GO:[50.151,7.711],OW:[50.104,7.731],BA:[50.057,7.768],BI:[49.967,7.884],I:[49.976,8.055],MA:[50.002,8.259],RU:[49.994,8.413],CO:[50.152,7.167],BU:[50.056,7.133],WT:[49.962,6.914],SW:[49.823,6.736],QU:[49.824,6.67],TH:[49.797,6.69],TR:[49.756,6.652],KH:[49.708,6.593],IG:[49.710,6.554],WB:[49.713,6.498],SC:[49.5991,6.2118],LX:[49.6000,6.1342],TW:[49.751,6.626],SG:[49.609,6.556],MR:[49.442,6.637],SL:[49.326,6.750],SB:[49.241,6.990],HO:[49.329,7.337],KLH:[49.436,7.769],NW:[49.350,8.139],LU:[49.477,8.437],MH:[49.479,8.469],WO:[49.634,8.356],FT:[49.535,8.350]};
 function coordinates(R,geo){const measured=geo?.stations||{},points={},known=new Set();for(const id of Object.keys(R.stations)){const p=measured[id];if(Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)){points[id]=p;known.add(id);}else if(fallback[id])points[id]=fallback[id];}
 for(const path of [R.fast,R.rhine,R.mosel,R.saar,R.pfalz,R.lux,R.west,R.southRhine]){let prev=-1;for(let i=0;i<path.length;i++){if(!points[path[i]])continue;if(prev>=0){const a=points[path[prev]],b=points[path[i]];for(let j=prev+1;j<i;j++){const v=(j-prev)/(i-prev);points[path[j]]=[a[0]+(b[0]-a[0])*v,a[1]+(b[1]-a[1])*v];}}prev=i;}}
 return {points,known};}
@@ -22,7 +22,7 @@ function create(canvas,R,callbacks={},geo=root.RAIL_GEO){
 const ctx=canvas.getContext('2d');const {points,known}=coordinates(R,geo);const world={};for(const [id,p] of Object.entries(points))world[id]=merc(p);
 const segments=Object.values(R.segments).filter(s=>world[s.a]&&world[s.b]);
 let width=0,height=0,ratio=1,center=[0,0],scale=1,snapshot=null,frame=0,initialized=false,hit=[],mode='network',dragged=false,gesture=null;
-const tiles=new Map(),pointers=new Map(),major=new Set(['K','B','KO','F','MA','TR','SB','MH','WB','M','L','S','A','CO','WT','BU','SG','KLH','NW','WO','BI','HO','SL','MR','TW']);
+const tiles=new Map(),pointers=new Map(),major=new Set(['K','B','KO','F','MA','TR','SB','MH','WB','LX','M','L','S','A','CO','WT','BU','SG','KLH','NW','WO','BI','HO','SL','MR','TW']);
 const color=t=>R.delayColor(t.delay);
 let showModel=true,paths=compilePaths(root.RAIL_PATHS,R,points);
 const project=p=>[width/2+(p[0]-center[0])*scale,height/2+(p[1]-center[1])*scale];
