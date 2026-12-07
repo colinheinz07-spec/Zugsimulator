@@ -71,3 +71,41 @@ assert(s.trainFault(t,'Technische Störung am Zug',4));assert.equal(s.active(id)
 assert.equal(R.incidentKind('Oberleitungsstörung','slow'),'limited');assert.equal(R.incidentKind('Reparatur an der Oberleitung','closed'),'closed');
 }
 console.log('PASS: linked medical closure, independent fire closure, recovery, technical restriction');
+
+
+ // Regression for fictional overtaking and separation. Station capacities are synthetic.
+ {
+ const slow={type:'RB',line:'RB Test',name:'RB',path:['K','S','M','L'],stops:['K','S','M','L'],start:360,times:[[0,0],[10,12],[30,31],[50,50]]};
+ for(const [localType,fastType] of [['RB','RE'],['RE','ICE']]){
+ const fast={...slow,type:fastType,line:fastType+' Test',name:fastType,start:365,stops:['K','L'],times:[[0,0],[9,9],[17,17],[25,25]]};
+ const e=new R.Engine([{...slow,type:localType,line:localType+' Test',name:localType},fast]);e.settings.automatic=false;e.trackOverrides.S=3;e.random=()=>.95;e.advance(60);
+ const a=e.registry.get('D0-0'),b=e.registry.get('D0-1');assert(a.actual.S.arr<b.actual.S.arr);assert(b.actual.S.dep<a.actual.S.dep);assert(a.causes.includes('Vorfahrt eines anderen Zuges'));assert(a.actual.S.dep>a.plan[1].dep);
+ const n=new R.Engine([{...slow,type:localType,line:localType+' Test'},fast]);n.settings.automatic=false;n.trackOverrides.S=2;n.trackOverrides.M=2;n.random=()=>.95;
+ for(let i=0;i<60;i++){n.step();const x=n.registry.get('D0-0'),y=n.registry.get('D0-1');if(x?.phase==='moving'&&y?.phase==='moving'&&x.seg===y.seg&&x.from===y.from){const lead=x.depart<y.depart?x:y,follow=lead===x?y:x;assert(lead.progress-follow.progress+1e-8>=n.separation(follow),'abstract spacing');}}
+ const c=n.registry.get('D0-0'),d=n.registry.get('D0-1');assert(c.actual.S.dep<=d.actual.S.dep);assert(!c.causes.includes('Vorfahrt eines anderen Zuges'));
+ }
+ }
+ console.log('PASS: approaching RE/ICE, modeled passing location and following distance');
+
+
+{
+const e=new R.Engine();e.settings.automatic=false;e.settings.traffic='normal';e.random=()=>0;
+const t={type:'RB',causes:[]};let p={stop:true,arr:e.time-16,dep:e.time-2};
+assert.equal(e.dwell(t,p),2);assert.equal(t.causes.length,0);
+p={stop:true,arr:e.time-45,dep:e.time-15};assert.equal(e.dwell({type:'NJ',causes:[]},p),5);
+assert.equal(e.dwell(t,{...p,protectedDwell:true}),30);
+assert.equal(e.dwell(t,{...p,extraCall:true,extraDwell:7}),7);
+const mk=(type,run=30)=>({type,line:type+' Test',start:360,plan:[{id:'K',arr:360,dep:360,stop:true},{id:'S',arr:360+run,dep:360+run,stop:true}]});
+assert.equal(e.runningTime(mk('NJ'),0,380),30,'no evidence, no recovery');
+const specs=[];for(const type of ['RB','RE','IC'])for(const start of [420,480,540])specs.push({type,line:type+' Test',name:type,path:['K','S'],stops:['K','S'],start,times:[[0,0],[20,20]]});
+const r=new R.Engine(specs);r.settings.automatic=false;
+assert.equal(r.runningTime(mk('RB',22),0,380),22,'tight local schedule');assert.equal(r.runningTime(mk('RB'),0,380),29);
+assert.equal(r.runningTime(mk('RE'),0,380),28);assert.equal(r.runningTime(mk('IC'),0,380),25);
+assert.equal(r.runningTime(mk('NJ',60),0,420),27,'long night reserve not capped at five');assert.equal(r.runningTime(mk('NJ',60),0,362),58,'never recover more than lateness');assert.equal(r.runningTime(mk('NJ',60),0,360),60);
+assert.equal(r.runningTime(mk('NJ',21),0,420),21,'no usable difference');
+assert.equal(r.runningTime({...mk('NJ',60),routeEstimated:true},0,420),60);
+const t2={...mk('NJ',60),idx:0,phase:'station',ready:405,arrival:405,actual:{K:{arr:405}}};
+const forecast=r.forecast(t2);assert.equal(forecast.S.arr,432);
+r.incident(R.key('K','S'),'Test','slow',30);assert.equal(r.runningTime(mk('NJ',60),0,420),60);
+}
+console.log('PASS: normal passenger load, protected dwell, bounded runtime reserve and propagated forecast');
