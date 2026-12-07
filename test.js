@@ -86,3 +86,18 @@ console.log('PASS: linked medical closure, independent fire closure, recovery, t
  }
  }
  console.log('PASS: approaching RE/ICE, modeled passing location and following distance');
+
+
+{
+const e=new R.Engine();e.settings.automatic=false;e.settings.traffic='normal';e.random=()=>0;
+const t={type:'RB',causes:[]};let p={stop:true,arr:e.time-16,dep:e.time-2};
+assert.equal(e.dwell(t,p),2);assert.equal(t.causes.length,0);
+p={stop:true,arr:e.time-45,dep:e.time-15};assert.equal(e.dwell({type:'NJ',causes:[]},p),5);
+assert.equal(e.dwell(t,{...p,protectedDwell:true}),30);
+assert.equal(e.dwell(t,{...p,extraCall:true,extraDwell:7}),7);
+const mk=type=>({type,plan:[{id:'K',arr:360,dep:360,stop:true},{id:'S',arr:390,dep:390,stop:true}]});
+assert.equal(e.runningTime(mk('RB'),0,380),29);assert.equal(e.runningTime(mk('RE'),0,380),28);assert.equal(e.runningTime(mk('NJ'),0,380),25);assert.equal(e.runningTime(mk('NJ'),0,360),30);
+const t2={...mk('NJ'),idx:0,phase:'station',ready:405,arrival:405,actual:{K:{arr:405}}};
+const forecast=e.forecast(t2);assert.equal(forecast.S.arr,430);
+}
+console.log('PASS: normal passenger load, protected dwell, bounded runtime reserve and propagated forecast');
