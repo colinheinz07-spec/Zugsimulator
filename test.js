@@ -71,3 +71,18 @@ assert(s.trainFault(t,'Technische Störung am Zug',4));assert.equal(s.active(id)
 assert.equal(R.incidentKind('Oberleitungsstörung','slow'),'limited');assert.equal(R.incidentKind('Reparatur an der Oberleitung','closed'),'closed');
 }
 console.log('PASS: linked medical closure, independent fire closure, recovery, technical restriction');
+
+
+ // Regression for fictional overtaking and separation. Station capacities are synthetic.
+ {
+ const slow={type:'RB',line:'RB Test',name:'RB',path:['K','S','M','L'],stops:['K','S','M','L'],start:360,times:[[0,0],[10,12],[30,31],[50,50]]};
+ for(const [localType,fastType] of [['RB','RE'],['RE','ICE']]){
+ const fast={...slow,type:fastType,line:fastType+' Test',name:fastType,start:365,stops:['K','L'],times:[[0,0],[9,9],[17,17],[25,25]]};
+ const e=new R.Engine([{...slow,type:localType,line:localType+' Test',name:localType},fast]);e.settings.automatic=false;e.trackOverrides.S=3;e.random=()=>.95;e.advance(60);
+ const a=e.registry.get('D0-0'),b=e.registry.get('D0-1');assert(a.actual.S.arr<b.actual.S.arr);assert(b.actual.S.dep<a.actual.S.dep);assert(a.causes.includes('Vorfahrt eines anderen Zuges'));assert(a.actual.S.dep>a.plan[1].dep);
+ const n=new R.Engine([{...slow,type:localType,line:localType+' Test'},fast]);n.settings.automatic=false;n.trackOverrides.S=2;n.trackOverrides.M=2;n.random=()=>.95;
+ for(let i=0;i<60;i++){n.step();const x=n.registry.get('D0-0'),y=n.registry.get('D0-1');if(x?.phase==='moving'&&y?.phase==='moving'&&x.seg===y.seg&&x.from===y.from){const lead=x.depart<y.depart?x:y,follow=lead===x?y:x;assert(lead.progress-follow.progress+1e-8>=n.separation(follow),'abstract spacing');}}
+ const c=n.registry.get('D0-0'),d=n.registry.get('D0-1');assert(c.actual.S.dep<=d.actual.S.dep);assert(!c.causes.includes('Vorfahrt eines anderen Zuges'));
+ }
+ }
+ console.log('PASS: approaching RE/ICE, modeled passing location and following distance');
