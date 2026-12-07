@@ -137,7 +137,7 @@ class Engine{
  priority(t){return ['ICE','IC','EC','NJ','EN','FLX'].includes(t.type)?3:t.type==='RE'?2:1;}
  blockerReason(q){return q.fault||q.blockedByFault?'Technische Störung an einem anderen Zug':'Verspätung eines vorausfahrenden Zuges';}
  // Fictional game rules, not a reconstruction of actual rail operations.
- finalLeg(t){return t.idx+1===t.plan.length-1;}
+ finalLeg(t){return t.plan.slice(t.idx+1).filter(p=>p.stop).length===1;}
  holdForExpress(t,a,b){if(!this.settings||this.priority(t)>=3||this.finalLeg(t))return false;const run=q=>Math.max(1,q.plan[q.idx+1].runtimeFromPrev??q.plan[q.idx+1].arr-q.plan[q.idx].dep);return this.trains.some(q=>q!==t&&!q.coupledTo&&!q.fault&&!q.coupleWait&&q.phase==='station'&&q.station===a&&q.plan[q.idx+1]?.id===b&&Number.isInteger(q.track)&&this.priority(q)>this.priority(t)&&q.ready<=this.time&&run(q)<run(t));}
  random(){this.randomState=(Math.imul(this.randomState,1664525)+1013904223)>>>0;return this.randomState/4294967296;}
  choose(xs){return xs[Math.floor(this.random()*xs.length)];}
