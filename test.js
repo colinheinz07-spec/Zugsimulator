@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),R=require('./engine.js');
-const base=new R.Engine(),blocked=new R.Engine();const id=R.key('K','S');const ev=blocked.incident(id,'Teststörung','closed',90);base.advance(75);blocked.advance(75);assert(blocked.activeTrains.some(t=>t.phase==='station'&&t.reason==='Teststörung'&&t.delay>0));assert(blocked.activeTrains.filter(t=>t.seg===id).length===0);assert(blocked.activeTrains.reduce((n,t)=>n+t.delay,0)>base.activeTrains.reduce((n,t)=>n+t.delay,0));blocked.clear(ev.id);blocked.advance(60);assert(blocked.trains.some(t=>t.causes.includes('Teststörung')&&t.phase==='moving'));let s=new R.Engine();s.advance(1100);assert(s.time>1440);assert(s.trains.some(t=>t.type==='NJ'));assert(s.activeTrains.every(t=>Number.isFinite(t.delay)&&t.delay>=0));console.log('PASS: closure, delay propagation, reopening, midnight and night services');
+const base=new R.Engine(),blocked=new R.Engine();const id=R.key('K','S');const ev=blocked.incident(id,'Teststörung','closed',90);const inSection=new Map(blocked.activeTrains.filter(t=>t.seg===id).map(t=>[t.id,t.progress]));base.settings.automatic=blocked.settings.automatic=false;base.advance(75);blocked.advance(75);assert(blocked.activeTrains.some(t=>t.phase==='station'&&t.reason==='Teststörung'&&t.delay>0));assert(blocked.activeTrains.filter(t=>t.seg===id).every(t=>inSection.get(t.id)===t.progress),'no new entry or movement during full closure');assert(blocked.activeTrains.reduce((n,t)=>n+t.delay,0)>base.activeTrains.reduce((n,t)=>n+t.delay,0));blocked.clear(ev.id);blocked.advance(60);assert(blocked.trains.some(t=>t.causes.includes('Teststörung')&&t.phase==='moving'));let s=new R.Engine();s.advance(1100);assert(s.time>1440);assert(s.trains.some(t=>t.type==='NJ'));assert(s.activeTrains.every(t=>Number.isFinite(t.delay)&&t.delay>=0));console.log('PASS: closure, delay propagation, reopening, midnight and night services');
 // Version 0.8: deterministic simulation controls.
 const ops=new R.Engine();ops.settings.automatic=false;const m=ops.activeTrains.find(t=>t.phase==='moving');const pos=m.progress;assert(ops.trainFault(m,'Technische Störung am Zug',5));ops.advance(3);assert.equal(m.progress,pos);ops.advance(3);assert(m.progress>pos||m.phase!=='moving');
 const end=new R.Engine();end.settings.automatic=false;const chosen=end.activeTrains.find(t=>end.endTargets(t).some(p=>p.id!==t.station));const dest=end.endTargets(chosen).find(p=>p.id!==chosen.station).id;assert(end.planEnd(chosen,dest));end.advance(200);assert.equal(chosen.phase,'cancelled');assert.equal(chosen.destination,dest);
@@ -58,3 +58,16 @@ console.log('PASS: midnight, previous-day Nightjet, extreme simulated snow and c
  }
 }
 console.log('PASS: GTFS Burbach alias and full Ehrang Ort passenger routes in both directions');
+
+
+{
+const spec={type:'RB',line:'RB Test',name:'RB',path:['K','S','M'],stops:['K','M'],start:360,times:[[0,0],[20,20],[40,40]]};
+const s=new R.Engine([spec,{...spec,line:'RE Test',type:'RE',start:364},{...spec,line:'ICE Test',type:'ICE',start:364,path:['M','S','K'],stops:['M','K']}]);s.settings.automatic=false;s.advance(2);
+const t=s.registry.get('D0-0');assert(t&&t.phase==='moving');const id=t.seg,p=t.progress;
+assert(s.trainFault(t,'Notarzteinsatz am Zug',30));assert.equal(s.active(id).length,1);const e=s.active(id)[0];assert.equal(e.kind,'closed');assert.equal(e.sourceTrainId,t.id);
+assert(s.trainFault(t,'Notarzteinsatz am Zug',35));assert.equal(s.active(id).length,1);s.advance(6);assert.equal(t.progress,p);assert(!s.activeTrains.some(q=>q!==t&&q.seg===id));
+const other=s.incident(id,'Feuerwehreinsatz an der Strecke','slow',10);assert.equal(other.kind,'closed');s.clear(e.id);assert(!t.fault);assert.equal(s.active(id).length,1);s.advance(3);assert.equal(t.progress,p);s.clear(other.id);s.advance(1);assert(t.progress>p);
+assert(s.trainFault(t,'Technische Störung am Zug',4));assert.equal(s.active(id)[0].kind,'limited');s.advance(4);assert(!t.fault);assert.equal(s.active(id).length,0);
+assert.equal(R.incidentKind('Oberleitungsstörung','slow'),'limited');assert.equal(R.incidentKind('Reparatur an der Oberleitung','closed'),'closed');
+}
+console.log('PASS: linked medical closure, independent fire closure, recovery, technical restriction');
