@@ -176,12 +176,23 @@ class Engine{
  if(this.settings.traffic==='holiday'&&this.random()<.7)extra=1+Math.floor(this.random()*4);else if(this.settings.traffic==='busy'&&this.random()<.5)extra=1+Math.floor(this.random()*3);
  if(extra)this.cause(t,'Verlängerte Ein- und Ausstiegszeiten');return Math.max(minimum,planned-late)+extra;}
  scheduledRuntime(t,i){return Math.max(1,t.plan[i+1].runtimeFromPrev??(t.plan[i+1].arr-t.plan[i].dep));}
- runningTime(t,i,departure){const scheduled=this.scheduledRuntime(t,i),late=Math.max(0,departure-t.plan[i].dep);if(!late||!this.settings||t.rerouted)return scheduled;
- const id=key(t.plan[i].id,t.plan[i+1].id);if(!segments[id]||this.active(id).length)return scheduled;
- const regional=['RB','S'].includes(t.type),night=['NJ','EN'].includes(t.type),fraction=regional?.12:t.type==='RE'?.20:night?.35:.28;
- const cap=regional?1:t.type==='RE'?2:night?5:4;
- const baseline=travel(t.plan[i].id,t.plan[i+1].id,t.type);
- const reserve=Math.max(0,Math.min(cap,Math.floor(scheduled*fraction),scheduled-baseline));return scheduled-Math.min(late,reserve);}
+ // Schedule-derived game reserves, not physical minimum runtimes.
+ referenceKey(a,b){return a.id+'>'+b.id+'|'+Number(!!a.stop)+Number(!!b.stop);}
+ referenceIndex(day){this.runtimeReferences??=new Map();if(this.runtimeReferences.has(day))return this.runtimeReferences.get(day);
+ const index=new Map();for(const spec of this.dayPlan(day).trips){if(!spec.times||spec.routeEstimated||spec.foreignSupplement)continue;
+ const plan=planFor(spec,day*1440+spec.start);for(let i=0;i<plan.length-1;i++){const a=plan[i],b=plan[i+1],minute=((a.dep%1440)+1440)%1440;if(minute<360||minute>=1320)continue;
+ const k=this.referenceKey(a,b);if(!index.has(k))index.set(k,[]);index.get(k).push({type:spec.type,line:spec.line.replace(/\s/g,''),run:b.arr-a.dep,dep:a.dep});}}
+ this.runtimeReferences.set(day,index);return index;}
+ runningTime(t,i,departure){const scheduled=this.scheduledRuntime(t,i),late=Math.max(0,departure-t.plan[i].dep);if(!late||!this.settings||t.rerouted||t.routeEstimated||t.foreignSupplement)return scheduled;
+ const a=t.plan[i],b=t.plan[i+1],id=key(a.id,b.id);if(!segments[id]||this.active(id).length)return scheduled;
+ const regional=['RB','S'].includes(t.type),night=['NJ','EN'].includes(t.type),day=Math.floor((t.start??t.plan[0].dep)/1440),line=(t.line||'').replace(/\s/g,'');
+ const samples=(this.referenceIndex(day).get(this.referenceKey(a,b))||[]).filter(q=>q.dep!==a.dep&&(night?['IC','EC','NJ','EN'].includes(q.type):q.type===t.type&&(!regional&&t.type!=='RE'||q.line===line)));
+ if(samples.length<(regional?3:2))return scheduled;
+ const values=samples.map(q=>q.run).filter(n=>Number.isFinite(n)&&n>=1).sort((a,b)=>a-b);if(values.length<(regional?3:2))return scheduled;
+ const typical=values[Math.floor(values.length*.6)],excess=scheduled-typical;
+ // Retain a margin from the comparison; no gain from equal or nearly equal timings.
+ const reserve=regional?(excess>=4?1:0):t.type==='RE'?Math.min(2,Math.max(0,Math.floor((excess-1)*.5))):night?Math.max(0,Math.floor((excess-1)*.85)):Math.max(0,Math.floor((excess-1)*.65));
+ return scheduled-Math.min(late,reserve);}
  forecast(t){const out={};if(!t||!t.plan?.length)return out;if(t.coupledTo){const lead=this.registry.get(t.coupledTo);if(lead)return this.forecast(lead);}
  const current=t.plan[t.idx];if(!current)return out;let at=t.actual?.[current.id]?.arr??Math.max(current.arr,t.arrival??current.arr);let dep=t.actual?.[current.id]?.dep??Math.max(current.dep,t.ready??current.dep,this.time,t.fault?.end??0);
  out[current.id]={arr:at,dep};
