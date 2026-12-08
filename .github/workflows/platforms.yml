@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/platforms.yml'
       - 'tools/build-platforms.js'
+      - 'tools/gtfs-convert.js'
 permissions:
   contents: write
 concurrency:
