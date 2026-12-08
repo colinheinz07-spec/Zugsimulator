@@ -109,3 +109,15 @@ const forecast=r.forecast(t2);assert.equal(forecast.S.arr,432);
 r.incident(R.key('K','S'),'Test','slow',30);assert.equal(r.runningTime(mk('NJ',60),0,420),60);
 }
 console.log('PASS: normal passenger load, protected dwell, bounded runtime reserve and propagated forecast');
+
+
+{
+const spec=(name,path,start)=>({type:'RB',line:name,name,path,stops:path,start,times:path.map((_,i)=>[i*8,i*8+(i>0&&i<path.length-1?1:0)])});
+const date='2026-12-08';
+const trips=[spec('A',['K','S','M','L'],361),spec('B',['L','M','S','K'],361),...Array.from({length:5},(_,i)=>spec('A'+i,['K','S','M','L'],362+i)),...Array.from({length:5},(_,i)=>spec('B'+i,['L','M','S','K'],362+i))];
+const e=new R.Engine({date,startMinute:360,days:{[date]:{trips}}});e.settings.automatic=false;e.trackOverrides.S=e.trackOverrides.M=2;
+const section=R.key('S','M');e.incident(section,'Bauarbeiten','limited',300);
+let completedDuring=0;for(let i=0;i<240;i++){e.step();const moving=e.activeTrains.filter(t=>t.seg===section&&t.phase==='moving');assert(moving.length<=1,'restricted game segment not double booked');for(const id of ['S','M'])assert(e.trackOccupants(id).length<=2);completedDuring=e.trains.filter(t=>t.phase==='finished'&&t.finished<660).length;}
+assert.equal(completedDuring,trips.length,'queue drains while construction is still active');
+}
+console.log('PASS: fictional construction queue drains in both directions without filling receiving stations');
