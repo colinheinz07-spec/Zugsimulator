@@ -3,6 +3,7 @@
 'use strict';
 const stations={K:'Köln Hbf',S:'Siegburg/Bonn',M:'Montabaur',L:'Limburg Süd',A:'Frankfurt Flughafen',F:'Frankfurt Hbf',BR:'Brühl',B:'Bonn Hbf',BG:'Bonn-Bad Godesberg',R:'Remagen',SI:'Sinzig',AN:'Andernach',KO:'Koblenz Hbf',BO:'Boppard Hbf',GO:'St. Goar',OW:'Oberwesel',BA:'Bacharach',BI:'Bingen Hbf',I:'Ingelheim',MA:'Mainz Hbf',RU:'Rüsselsheim'};
 Object.assign(stations,{"KM":"Koblenz-Moselweiß","KG":"Koblenz-Güls","WI":"Winningen (Mosel)","KGD":"Kobern-Gondorf","LE":"Lehmen","KA":"Kattenes","LF":"Löf","HA":"Hatzenport","MK":"Moselkern","MU":"Müden (Mosel)","TK":"Treis-Karden","PO":"Pommern (Mosel)","KL":"Klotten","CO":"Cochem (Mosel)","EE":"Ediger-Eller","NE":"Neef","BU":"Bullay (DB)","BE":"Bengel","UZ":"Ürzig (DB)","WT":"Wittlich Hbf","ST":"Salmtal","SE":"Sehlem (Kr Wittlich)","HE":"Hetzerath","FO":"Föhren","SW":"Schweich (DB)","QU":"Quint","TH":"Trier Hafenstraße","PF":"Pfalzel","TR":"Trier Hbf","TS":"Trier Süd","KH":"Karthaus","KZ":"Konz","KZ2":"Kanzem","WS":"Wiltingen (Saar)","SO":"Schoden-Ockfen","SG":"Saarburg (Bz Trier)","SR":"Serrig","TA":"Taben","SH":"Saarhölzbach","ME":"Mettlach","BS":"Besseringen","MZ":"Merzig (Saar) Stadtmitte","MR":"Merzig (Saar)","FR":"Fremersdorf","BK":"Beckingen (Saar)","DI":"Dillingen (Saar)","SL":"Saarlouis Hbf","ES":"Ensdorf (Saar)","BSR":"Bous (Saar)","VK":"Völklingen","LT":"Luisenthal (Saar)","BM":"Saarbrücken-Burbach Mitte","BB":"Saarbrücken-Burbach","SB":"Saarbrücken Hbf","SBO":"Saarbrücken Ost","SF":"Schafbrücke","SD":"Scheidt (Saar)","RT":"Rentrisch","IGB":"St. Ingbert","RO":"Rohrbach (Saar)","KW":"Kirkel","HO":"Homburg (Saar) Hbf","BC":"Bruchmühlbach-Miesau","HT":"Hauptstuhl","LS":"Landstuhl","KS":"Kindsbach","EL":"Einsiedlerhof","VG":"Vogelweh","KLH":"Kaiserslautern Hbf","HF":"Hochspeyer","FW":"Frankenstein (Pfalz)","WW":"Weidenthal","NB":"Neidenfels","LB":"Lambrecht (Pfalz)","NW":"Neustadt (Weinstr) Hbf","NWB":"Neustadt-Böbig","HB":"Haßloch (Pfalz)","BIH":"Böhl-Iggelheim","SIF":"Schifferstadt","LUR":"Ludwigshafen-Rheingönheim","LUM":"Ludwigshafen-Mundenheim","LU":"Ludwigshafen (Rhein) Hbf","LUMI":"Ludwigshafen (Rhein) Mitte","MH":"Mannheim Hbf","KC":"Kreuz Konz","IG":"Igel","WB":"Wasserbillig","SC":"Sandweiler-Contern","LX":"Luxembourg","EO":"Ehrang Ort","TP":"Trier Pallien","TW":"Trier West","TE":"Trier-Euren","TZ":"Trier-Zewen","MRT":"Mainz Römisches Theater","ML":"Mainz-Laubenheim","BD":"Bodenheim","NA":"Nackenheim","NI":"Nierstein","OP":"Oppenheim","DN":"Dienheim","GU":"Guntersblum","AL":"Alsheim","MT":"Mettenheim","OS":"Osthofen","WO":"Worms Hbf","BN":"Bobenheim","FT":"Frankenthal Hbf","FS":"Frankenthal Süd","LOG":"Ludwigshafen-Oggersheim"});
+Object.assign(stations,{"KD":"Köln Messe/Deutz","KP":"Köln-Porz","KWN":"Porz-Wahn","KAF":"Köln/Bonn Flughafen","TF":"Troisdorf","FWH":"Friedrich-Wilhelms-Hütte","MEN":"Menden (Rheinl)","BBE":"Bonn-Beuel","BOK":"Bonn-Oberkassel","NDD":"Niederdollendorf","KSW":"Königswinter","RHD":"Rhöndorf","BH":"Bad Honnef (Rhein)","UNK":"Unkel","ERP":"Erpel (Rhein)","LIN":"Linz (Rhein)","LEU":"Leubsdorf (Rhein)","BHG":"Bad Hönningen","RBR":"Rheinbrohl","LED":"Leutesdorf (Rhein)","NEU":"Neuwied","ENG":"Engers","VAL":"Vallendar","EHR":"Koblenz-Ehrenbreitstein","HOR":"Koblenz-Horchheim (Modellabzweig)","URB":"Urmitz Rheinbrücke","KLT":"Koblenz-Lützel","KSM":"Koblenz Stadtmitte","NLA":"Niederlahnstein","OLA":"Oberlahnstein","BRA":"Braubach","OSP":"Osterspai","FIL":"Filsen","KBO":"Kamp-Bornhofen","KES":"Kestert","SGH":"St. Goarshausen","KAU":"Kaub","LHA":"Lorchhausen","LOR":"Lorch (Rhein)","ASS":"Assmannshausen","RUE":"Rüdesheim (Rhein)","GEI":"Geisenheim","OWI":"Oestrich-Winkel","HAT":"Hattenheim","ERB":"Erbach (Rheingau)","ELT":"Eltville","NWA":"Niederwalluf","WSC":"Wiesbaden-Schierstein","WBI":"Wiesbaden-Biebrich","WIE":"Wiesbaden Hbf","WOS":"Wiesbaden Ost","MKA":"Mainz-Kastel","FHO":"Frankfurt-Höchst"});
 const fast=['K','S','M','L','A','F'],rhine=['K','BR','B','BG','R','SI','AN','KO','BO','GO','OW','BA','BI','I','MA','RU','A','F'];
 const key=(a,b)=>[a,b].sort().join(':');
 const segments={};
@@ -14,9 +15,24 @@ const pfalz=["SB","SBO","SF","SD","RT","IGB","RO","KW","HO","BC","HT","LS","KS",
 const lux=["KH","KC","IG","WB","SC","LX"];corridor(lux,[6,6,5,22,8],"Luxemburg-Korridor");
 const west=["QU","EO","TH","TP","TW","TE","TZ","IG"];corridor(west,Array(west.length-1).fill(5),"Trierer Weststrecke");
 const southRhine=["MA","MRT","ML","BD","NA","NI","OP","DN","GU","AL","MT","OS","WO","BN","FT","FS","LOG","LU","LUMI","MH"];corridor(southRhine,Array(southRhine.length-1).fill(4),"Rheinkorridor Süd");
+
+const rightNorth='K KD KP KWN TF FWH MEN BBE BOK NDD KSW RHD BH UNK ERP LIN LEU BHG RBR LED NEU ENG VAL EHR HOR'.split(' ');
+const rightAirport=['K','KD','KAF','TF',...rightNorth.slice(rightNorth.indexOf('TF')+1)];
+const rightSouth='HOR NLA OLA BRA OSP FIL KBO KES SGH KAU LHA LOR ASS RUE GEI OWI HAT ERB ELT NWA WSC WBI WIE MKA FHO F'.split(' ');
+const rightBridge=['NEU','URB','KLT','KSM','KO'],horchheimLink=['HOR','KO'],southBridge=['KO','HOR','NLA'],wiesbadenBypass=['WBI','WOS','MKA','FHO','F'];
+corridor(rightNorth,[5,8,4,5,3,3,7,5,3,3,4,4,5,3,4,4,5,4,5,5,6,5,5,4],'Rechte Rheinstrecke Nord');
+corridor(rightAirport.slice(0,4),[5,12,10],'Rechte Rheinstrecke Nord');
+corridor(rightSouth,[3,3,4,5,3,3,5,6,8,4,3,5,5,4,4,4,3,4,4,4,4,5,8,15,10],'Rechte Rheinstrecke Süd');
+corridor(rightBridge,[5,7,3,3],'Rheinquerung Urmitz');
+corridor(horchheimLink,[6],'Rheinquerung Horchheim');
+corridor(wiesbadenBypass,[3,6,15,10],'Rechte Rheinstrecke Süd');
 const join=(...ps)=>ps.flatMap((p,i)=>i?p.slice(1):p);
 const nMosel=join(rhine.slice(0,rhine.indexOf('KO')+1),mosel),koFrank=rhine.slice(rhine.indexOf('KO')),trLux=join(saar.slice(0,saar.indexOf('KH')+1),lux),moselWest=join(mosel.slice(0,mosel.indexOf('QU')+1),west,['IG','WB']),trSaar=join(saar,pfalz);
-const routes=[fast,rhine,mosel,saar,pfalz,lux,west,southRhine,trSaar,trLux,moselWest,join(mosel,trSaar),join(nMosel,trSaar),join(nMosel,trLux),join(mosel,trLux),join(rhine.slice(0,rhine.indexOf('KO')+1),moselWest),join(rhine.slice(0,rhine.indexOf('MA')+1),southRhine),join(rhine.slice(rhine.indexOf('MA')).reverse(),southRhine),join(koFrank.slice().reverse(),mosel,trSaar),join(koFrank.slice().reverse(),mosel,trLux)];
+const originalRoutes=[fast,rhine,mosel,saar,pfalz,lux,west,southRhine,trSaar,trLux,moselWest,join(mosel,trSaar),join(nMosel,trSaar),join(nMosel,trLux),join(mosel,trLux),join(rhine.slice(0,rhine.indexOf('KO')+1),moselWest),join(rhine.slice(0,rhine.indexOf('MA')+1),southRhine),join(rhine.slice(rhine.indexOf('MA')).reverse(),southRhine),join(koFrank.slice().reverse(),mosel,trSaar),join(koFrank.slice().reverse(),mosel,trLux)];
+const rightViaBridge=join(rightNorth.slice(0,rightNorth.indexOf('NEU')+1),rightBridge),rightViaHorchheim=join(rightNorth,horchheimLink),rightViaAirportBridge=join(rightAirport.slice(0,rightAirport.indexOf('NEU')+1),rightBridge),rightViaAirportHorchheim=join(rightAirport,horchheimLink);
+const rb10Path=join(rightBridge,southBridge,rightSouth.slice(1)),rightThrough=join(rightNorth,rightSouth),rightThroughAirport=join(rightAirport,rightSouth),rightBypass=join(rightNorth,rightSouth.slice(0,rightSouth.indexOf('WBI')+1),wiesbadenBypass),re9Path=join(['KO','HOR'],rightSouth.slice(0,rightSouth.indexOf('WBI')+1),wiesbadenBypass);
+const rightRoutes=[rightNorth,rightAirport,rightSouth,rightBridge,horchheimLink,southBridge,wiesbadenBypass,rightViaBridge,rightViaHorchheim,rightViaAirportBridge,rightViaAirportHorchheim,rb10Path,rightThrough,rightThroughAirport,rightBypass,re9Path,join(['KO','HOR'],rightSouth),join(rightViaBridge,mosel),join(rightViaHorchheim,mosel)];
+const routes=[...originalRoutes,...rightRoutes];
 const forcedClosureReasons=new Set(['Betriebseinstellung','Streckensperrung','Feuerwehreinsatz an der Strecke','Brand an der Strecke','Personen im Gleisbereich','Personenunfall','Notarzteinsatz auf der Strecke','Notarzteinsatz am Zug','Notfalleinsatz am Zug']);
 const limitedOrClosedReasons=new Set(['Oberleitungsstörung','Reparatur an der Oberleitung','Reparatur an der Strecke','Reparatur an der Weiche']);
 const incidentKind=(reason,kind)=>forcedClosureReasons.has(reason)?'closed':limitedOrClosedReasons.has(reason)&&kind==='slow'?'limited':kind;
@@ -34,6 +50,13 @@ service('RE','RE 2',rhine.slice(7),['KO','BO','BI','I','MA','A','F'],310,1350,12
 service('S','S 8',rhine.slice(14),rhine.slice(14),290,1410,30,12);
 service('NJ','NJ Demo',rhine,['K','B','KO','MA','F'],15,15,1440,0);
 service('NJ','NJ Demo',rhine,['K','B','KO','MA','F'],1385,1385,1440,0);
+// Explicitly fictional demonstration trains, never mixed with imported calendars.
+const rightDemoTemplates=[];
+function rightService(type,line,path,stops,first,last,every,offset=0){for(let d=0;d<2;d++)for(let t=first+d*offset;t<=last;t+=every)rightDemoTemplates.push({type,line,path:d?[...path].reverse():[...path],stops:[...stops],start:t});}
+rightService('RE','RE 8',rightViaBridge,'K KD KP TF BBE KSW BH UNK LIN BHG NEU KSM KO'.split(' '),310,1370,60,22);
+rightService('RB','RB 27',rightViaAirportHorchheim,rightViaAirportHorchheim.filter(x=>x!=='HOR'&&x!=='BOK'),335,1390,60,18);
+rightService('RB','RB 10',rb10Path,rb10Path.filter(x=>!['HOR','URB','KLT'].includes(x)),300,1380,60,25);
+rightService('RE','RE 19',join(['KO','HOR'],rightSouth),'KO NLA SGH RUE GEI ELT WIE MKA FHO F'.split(' '),360,1260,120,30);
 const fmt=t=>{if(!Number.isFinite(t))return '–';const n=((Math.floor(t)%1440)+1440)%1440;return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')+(t>=1440?' +'+Math.floor(t/1440)+'T':'');};
 const TURN=10;
 function planFor(p,start){return p.times?p.times.map((x,i)=>({id:p.path[i],arr:start+x[0],dep:start+x[1],stop:p.stops.includes(p.path[i])})):makePlan(p.path,p.stops,p.type,start);}
@@ -129,7 +152,7 @@ class Engine{
  }
  }}
  platformData(id){return root.RAIL_PLATFORMS?.stations?.[id]||null;}
- trackCapacity(id){return this.trackOverrides[id]||this.platformData(id)?.platforms?.length||(['K','F','KO','TR','SB','MH','MA'].includes(id)?6:['B','WT','HO','KLH','NW','LU','A'].includes(id)?4:2);}
+ trackCapacity(id){return this.trackOverrides[id]||this.platformData(id)?.platforms?.length||(['K','F','KO','TR','SB','MH','MA','WIE','TF','KD'].includes(id)?6:['B','WT','HO','KLH','NW','LU','A'].includes(id)?4:2);}
  trackLabel(id,slot){return this.trackOverrides[id]?String(slot):this.platformData(id)?.platforms?.[slot-1]?.label||String(slot);}
  // Fictional capacity tokens for the game, not actual track or signal control.
  workSection(id){return this.active(id).some(e=>e.kind==='limited'&&!e.sourceTrainId);}
@@ -268,5 +291,5 @@ class Engine{
  get activeTrains(){return this.trains.filter(t=>!t.coupledTo&&(t.phase==='moving'||t.phase==='station'));}
 }
 const delayScale=[{"min":0,"label":"0–4 min","color":"#63e1b1"},{"min":5,"label":"5–14 min","color":"#f5e642"},{"min":15,"label":"15–29 min","color":"#ffb347"},{"min":30,"label":"30–59 min","color":"#f97316"},{"min":60,"label":"60–119 min","color":"#ef233c"},{"min":120,"label":"120–179 min","color":"#a78bfa"},{"min":180,"label":"ab 180 min","color":"#e879f9"}];const delayColor=n=>{const value=Math.max(0,Number(n)||0);for(let i=delayScale.length-1;i>=0;i--)if(value>=delayScale[i].min)return delayScale[i].color;return delayScale[0].color;};
-const api={incidentKind,delayScale,delayColor,Engine,stations,segments,fast,rhine,routes,mosel,saar,pfalz,lux,west,southRhine,reasons,templates,fmt,key,makePlan,planFor,nameFor,validateImport,linkTrips,linkWings,normalizeTrip,TURN};if(typeof module!=='undefined')module.exports=api;else root.Rail=api;
+const api={incidentKind,delayScale,delayColor,Engine,stations,segments,fast,rhine,routes,mosel,saar,pfalz,lux,west,southRhine,rightNorth,rightAirport,rightSouth,rightBridge,horchheimLink,wiesbadenBypass,rightRoutes,reasons,templates,rightDemoTemplates,fmt,key,makePlan,planFor,nameFor,validateImport,linkTrips,linkWings,normalizeTrip,TURN};if(typeof module!=='undefined')module.exports=api;else root.Rail=api;
 })(globalThis);
