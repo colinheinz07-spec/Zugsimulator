@@ -121,3 +121,6 @@ let completedDuring=0;for(let i=0;i<240;i++){e.step();const moving=e.activeTrain
 assert.equal(completedDuring,trips.length,'queue drains while construction is still active');
 }
 console.log('PASS: fictional construction queue drains in both directions without filling receiving stations');
+
+// Live dispatch controls: additive hold, editable extra stop, automatic termination settings.
+{const sim=new R.Engine();sim.settings.automatic=false;const train=sim.activeTrains.find(q=>sim.stopTargets(q).some(p=>p.stop&&!p.extraCall)&&!q.wing);const p=sim.stopTargets(train).find(p=>p.stop&&!p.extraCall);assert(sim.setHold(train,p.id,17));assert.equal(p.userHold,17);assert(sim.setHold(train,p.id,0));assert.equal(p.userHold,0);const x=sim.activeTrains.find(q=>sim.stopTargets(q).some(p=>!p.stop)&&!q.wing);const s=sim.stopTargets(x).find(p=>!p.stop);assert(sim.addStop(x,s.id,45));assert(sim.addStop(x,s.id,8));assert.equal(s.extraDwell,8);assert(sim.addStop(x,s.id,0));assert(!s.stop);const ev=sim.incident(R.key('K','S'),'Notarzteinsatz auf der Strecke','slow',120);assert.equal(ev.kind,'closed');assert(sim.configureAutoEnd(ev.id,60,'last',false));assert.equal(ev.autoEnd.minutes,60);assert(sim.configureAutoEnd(ev.id,0));assert.equal(ev.autoEnd,null);console.log('PASS: live dispatch control settings');}
