@@ -136,3 +136,18 @@ console.log('PASS: fictional construction queue drains in both directions withou
 {const sim=new R.Engine();sim.settings.automatic=false;const train=sim.trains.find(q=>sim.canPrepare(q)&&!q.wing);if(train){assert(sim.setPreparation(train,20));const until=train.preparationUntil;sim.advance(5);assert(!Number.isFinite(train.actual[train.station]?.dep));assert(train.preparationUntil===until);assert(sim.setPreparation(train,0));assert.equal(train.preparationUntil,0);}console.log('PASS: editable preparation delay');}
 
 {const G=require('./tools/gtfs-convert.js');assert.equal(G.station('Bonn-Beuel'),'BBE');assert.equal(G.station('Köln Messe/Deutz'),'KD');assert.equal(G.station('Mainz-Kastel'),'MKA');assert.equal(G.station('Wiesbaden Hbf'),'WIE');const rows=ids=>ids.map((id,i)=>({id,name:R.stations[id],seq:i,arr:360+i*60,dep:360+i*60}));for(const [line,ids] of [['RE 8',['K','KD','TF','BBE','LIN','NEU','KSM','KO']],['RB 27',['K','KD','KAF','TF','BBE','NEU','ENG','VAL','EHR','KO']],['RB 10',['NEU','KSM','KO','NLA','BRA','SGH','RUE','WIE','MKA','FHO','F']]]){for(const path of [ids,ids.slice().reverse()]){const trip=G.convertTrip(rows(path),{type:line.startsWith('RE')?'RE':'RB',line,name:line},R);assert(trip,'right Rhine '+line);assert.equal(trip.path[0],path[0],line);assert.equal(trip.path.at(-1),path.at(-1),line);assert.equal(trip.stops.length,path.length,line);R.validateImport({date:'2026-12-14',trips:[trip]});}}const sim=new R.Engine();sim.settings.automatic=false;sim.setWeather('snow','Rechte Rheinstrecke Nord',3,90);const edges=Object.values(R.segments).filter(s=>s.type==='Rechte Rheinstrecke Nord');assert(edges.every(s=>sim.active(s.id).some(e=>e.weatherBaseline)));assert(!sim.active(R.key('K','S')).length);const demo=new R.Engine([...R.templates,...R.rightDemoTemplates]);demo.settings.automatic=false;demo.advance(180);assert(demo.trains.some(q=>['RE 8','RB 27','RB 10'].includes(q.line)));console.log('PASS: right Rhine import, demo and winter coverage');}
+
+{
+ const make=(south,partnerPhase,pending=false)=>{
+  const sim=Object.create(R.Engine.prototype),gate=south?'KO':'TR',w={gate,south,partnerId:'part',leaderId:'healthy',shared:[gate]};
+  const t={id:'healthy',name:'RE1',wing:w,phase:'station',station:gate,track:1,ready:600,reason:'Warten auf Zugteil',coupleWait:true,causes:[]};
+  const q=partnerPhase?{id:'part',phase:partnerPhase,station:'TR',ready:610,causes:[]}:null;
+  Object.assign(sim,{time:600,trains:[t],registry:new Map(q?[[t.id,t],[q.id,q]]:[[t.id,t]]),releasedWings:new Set(),pendingCancellations:new Map(pending?[['part','Ausfall']]:[]),note(){},cause(x,why){x.reason=why;}});
+  sim.prepareWings();return {t,sim};
+ };
+ for(const south of [false,true])for(const [phase,pending] of [['cancelled',false],['finished',false],[null,true]]){
+  const {t,sim}=make(south,phase,pending);assert(t.wingDone&&!t.coupleWait);assert(sim.releasedWings.has('healthy'));assert.equal(t.ready,600);assert.equal(t.phase,'station');
+ }
+ for(const south of [false,true]){const {t}=make(south,'moving');assert(t.coupleWait&&!t.wingDone,'ordinary delay is not a cancellation');}
+}
+console.log('PASS: confirmed missing wing releases healthy service without changing departure time');
