@@ -98,7 +98,8 @@ p={stop:true,arr:e.time-45,dep:e.time-15};assert.equal(e.dwell({type:'NJ',causes
 assert.equal(e.dwell(t,{...p,protectedDwell:true}),30);
 assert.equal(e.dwell(t,{...p,extraCall:true,extraDwell:7}),7);
 const mk=(type,run=30)=>({type,line:type+' Test',start:360,plan:[{id:'K',arr:360,dep:360,stop:true},{id:'S',arr:360+run,dep:360+run,stop:true}]});
-assert.equal(e.runningTime(mk('NJ'),0,380),30,'no evidence, no recovery');
+assert.equal(e.runningTime(mk('NJ',15),0,380),15,'no excess, no recovery');
+ const fallback=new R.Engine([]);fallback.settings.automatic=false;assert(fallback.runningTime(mk('NJ',90),0,660)<60,'long night reserve with no comparison sample');assert.equal(fallback.runningTime(mk('NJ',90),0,360),90,'on-time retains schedule');assert.equal(fallback.runningTime(mk('RB',90),0,660),90,'no night fallback for regional service');
 const specs=[];for(const type of ['RB','RE','IC'])for(const start of [420,480,540])specs.push({type,line:type+' Test',name:type,path:['K','S'],stops:['K','S'],start,times:[[0,0],[20,20]]});
 const r=new R.Engine(specs);r.settings.automatic=false;
 assert.equal(r.runningTime(mk('RB',22),0,380),22,'tight local schedule');assert.equal(r.runningTime(mk('RB'),0,380),29);
@@ -148,7 +149,8 @@ console.log('PASS: fictional construction queue drains in both directions withou
  for(const south of [false,true])for(const [phase,pending] of [['cancelled',false],['finished',false],[null,true]]){
   const {t,sim}=make(south,phase,pending);assert(t.wingDone&&!t.coupleWait);assert(sim.releasedWings.has('healthy'));assert.equal(t.ready,600);assert.equal(t.phase,'station');
  }
- for(const south of [false,true]){const {t}=make(south,'moving');assert(t.coupleWait&&!t.wingDone,'ordinary delay is not a cancellation');}
+ {const {t}=make(false,'moving');assert(t.coupleWait&&!t.wingDone,'northbound waits at Trier');}
+ {const {t,sim}=make(true,'moving');assert(!t.coupleWait&&t.wingDone,'southbound departs independently at its own readiness');assert(sim.releasedWings.has('healthy'));}
 }
 console.log('PASS: confirmed missing wing releases healthy service without changing departure time');
 
@@ -163,11 +165,11 @@ console.log('PASS: confirmed missing wing releases healthy service without chang
  assert(sim.setHold(q,p.id,17,'Anschluss'));assert(sim.displayReasons(q,p.id).includes('Anschluss'));assert(sim.setHold(q,p.id,0));assert(!sim.displayReasons(q,p.id).includes('Anschluss'));
  const ev=sim.incident(R.key('K','S'),'Notarzteinsatz auf der Strecke','slow',120);assert.equal(ev.kind,'closed');assert.equal(ev.reason,'Notarzteinsatz an der Strecke');
  console.log('PASS: pre-start dispatch, cancellation reasons, planned holds and medical closure wording');}
- // Ten hours of extreme model snowfall: never leave a non-turning service waiting past its vehicle limit.
- {const sim=new R.Engine();sim.settings.automatic=false;assert.equal(sim.serviceWaitLimit({type:'S'}),60);assert.equal(sim.serviceWaitLimit({type:'RE'}),120);sim.setWeather('snow','all',4,600);sim.advance(600);
- assert(!sim.trains.some(t=>t.phase==='awaiting'&&!(t.preparationUntil>sim.time)&&t.delay>=sim.serviceWaitLimit(t)&&!t.pendingTurn));
- assert([...sim.registry.values()].some(t=>t.fullCancellation&&t.reason==='Ausfall wegen verspäteter Fahrzeugbereitstellung'));
- console.log('PASS: bounded vehicle dependency after ten hours of extreme model snow');}
+// Delay alone does not cancel a service.
+ {const sim=new R.Engine();sim.settings.automatic=false;sim.setWeather('snow','all',4,600);sim.advance(600);
+
+ assert(![...sim.registry.values()].some(t=>t.fullCancellation&&t.reason==='Ausfall wegen verspäteter Fahrzeugbereitstellung'));
+ console.log('PASS: no blanket timed cancellation during ten hours of model snow');}
 
  // Mainz–Wiesbaden: restore clipped passenger service without overwriting original source records.
  {const p={type:'S',line:'S 8',name:'S8',start:35,path:['MRT','MA','RU','A','F'],stops:['MRT','RU','A','F'],times:[[0,0],[5,5],[11,11],[23,25],[38,39]],fullOrigin:'Wiesbaden Hbf',fullStart:18,unmodeledStart:true};
@@ -175,3 +177,51 @@ console.log('PASS: confirmed missing wing releases healthy service without chang
  const b={...p,start:47,path:['F','A','RU','MA','MRT'],stops:['F','A','RU','MRT'],times:[[0,0],[12,13],[25,25],[30,30],[36,36]],fullOrigin:'Offenbach(Main)Ost',fullDestination:'Wiesbaden Hbf',fullEnd:104,unmodeledEnd:true};const r=R.normalizeTrip(b);assert.equal(r.path.join(','),'F,A,RU,MRT,MA,MNO,WOS,WIE');assert.equal(r.start+r.times.at(-1)[1],104);assert(!r.unmodeledEnd);R.validateImport({date:'2026-12-06',trips:[b]});
  const G=require('./tools/gtfs-convert.js');assert.equal(G.station('Mainz Nord'),'MNO');for(const path of [R.mainzWiesbaden,[...R.mainzWiesbaden].reverse()]){const rows=path.map((id,i)=>({id,name:R.stations[id],seq:i,arr:360+i*10,dep:360+i*10}));const trip=G.convertTrip(rows,{type:'S',line:'S 8',name:'S8'},R);assert(trip,'S8 passenger route import');assert.equal(trip.path.join(','),path.join(','));}
  console.log('PASS: Mainz–Wiesbaden passenger corridor, S8 source retention and bidirectional import');}
+
+
+{
+ // Synthetic dispatch states: independent return, normal coupling, and recovery on the next service.
+ const sim=Object.create(R.Engine.prototype);
+ const make=(id,line,station,phase='station')=>({id,name:line,line,type:'RE',station,origin:station,phase,idx:0,track:1,ready:600,start:600,arrival:598,vehicle:'Fzg '+id,reason:'',causes:[],plan:[{id:station,arr:600,dep:600,stop:true},{id:'Z',arr:630,dep:630,stop:true}],actual:{},cancelledStops:[]});
+ const t=make('a','RE1','KO'),q=make('b','RE11','KO');
+ t.wing={gate:'KO',south:true,shared:['KO'],partnerId:q.id,leaderId:t.id};
+ q.wing={...t.wing,partnerId:t.id};
+ const reset=()=>Object.assign(sim,{time:600,trains:[t,q],registry:new Map([[t.id,t],[q.id,q]]),releasedWings:new Set(),pendingCancellations:new Map(),note(){},cause(x,why){x.reason=why;},assignTrack(){return true;}});
+ reset();sim.prepareWings();assert.equal(t.coupledPartner,q.id);assert.equal(q.coupledTo,t.id);assert.equal(t.ready,600);
+ delete t.coupledPartner;delete q.coupledTo;t.wingDone=q.wingDone=false;q.ready=610;
+ reset();sim.prepareWings();assert(t.wingDone&&!t.coupleWait&&!t.coupledPartner);assert.equal(t.ready,600);
+ const prev=make('in','RE11','TR','cancelled'),back=make('back','RE11','KO','awaiting'),later=make('later','RE11','TR','awaiting');
+ prev.finished=580;prev.fullCancellation=true;back.previous=prev.id;back.original=back.plan.map(p=>({...p}));later.previous=back.id;later.original=later.plan.map(p=>({...p}));
+ Object.assign(sim,{time:600,trains:[back,later],registry:new Map([[prev.id,prev],[back.id,back],[later.id,later]]),releasedWings:new Set(),pendingCancellations:new Map()});
+ sim.releaseWaiting();assert.equal(back.phase,'cancelled');assert.equal(later.phase,'station');assert(later.vehicle.startsWith('Ersatzfzg'));assert(!sim.pendingCancellations.has(later.id));
+ const late=make('late','RE1','TR','awaiting'),inbound=make('arriving','RE1','KO','moving');late.previous=inbound.id;late.original=late.plan.map(p=>({...p}));inbound.delay=300;
+ Object.assign(sim,{time:900,trains:[late],registry:new Map([[late.id,late],[inbound.id,inbound]]),pendingCancellations:new Map()});
+ sim.releaseWaiting();assert.equal(late.phase,'awaiting');assert(late.delay>=300);assert(!sim.pendingCancellations.has(late.id));
+ console.log('PASS: independent southbound wing, timely coupling, recovery after missing vehicle and prolonged waiting without cancellation');
+}
+
+{
+ const spec=(line,path)=>({type:'RE',line,name:line,path,stops:path,start:600});
+ const s=new R.Engine([spec('RE1',['K','BR','B','BG','R']),spec('RE2',['K','BR','B','BG','R']),spec('RE1',['R','BG','B','BR','K'])]);s.settings.automatic=false;
+ const ev=s.incident(R.key('B','BG'),'Notarzteinsatz an der Strecke','closed',480);
+ assert(s.configureLineEnd(ev.id,'RE1','B','BR',false));assert(s.configureLineEnd(ev.id,'RE1','BG','BG',false));
+ assert(!s.configureLineEnd(ev.id,'RE2','B','R',false));
+ const future={line:'RE1',phase:'scheduled',idx:0,plan:R.planFor(spec('RE1',['K','BR','B','BG','R']),600)};
+ assert.equal(s.previewLineEnd(future).p.id,'BR');assert.equal(s.previewLineEnd({...future,line:'RE2'}),null);
+ assert(s.configureLineEnd(ev.id,'RE1','B','B',false));assert.equal(s.previewLineEnd(future).p.id,'B');
+ assert(s.configureLineEnd(ev.id,'RE1','B','BR',false));s.advance(300);
+ const q=s.registry.get('D0-0');assert.equal(q.destination,'BR');assert.equal(q.phase,'cancelled');assert(s.displayReasons(q).includes(ev.reason));
+ assert(!s.registry.get('D0-1').endReason);
+ console.log('PASS: immediate per-line directional closure rules, edits, future trains and incident reason');
+}
+
+{
+ const spec={type:'RE',line:'RE Test',name:'RE Test',path:['K','BR','B'],stops:['K','BR','B'],start:600};
+ const s=new R.Engine([spec]);s.settings.automatic=false;
+ assert(s.scheduledDispatch('D0-0',30,'Verspätetes Personal'));s.advance(240);
+ const t=s.registry.get('D0-0');assert.equal(t.preparationUntil,630);assert(!Number.isFinite(t.actual.K.dep));
+ assert(s.setPreparation(t,0));s.advance(1);assert(Number.isFinite(t.actual.K.dep));assert(!s.displayReasons(t).includes('Verspätetes Personal'));
+ const b=new R.Engine([spec]);b.settings.automatic=false;const ev=b.incident(R.key('BR','B'),'Brand an der Strecke','closed',480);
+ assert(b.configureLineEnd(ev.id,'RE Test','BR','BR',false));assert(b.configureLineEnd(ev.id,'RE Test','BR',null));b.advance(300);assert(!b.registry.get('D0-0').endReason);
+ console.log('PASS: resetting previously scheduled preparation after spawn and removing a closure rule');
+}
