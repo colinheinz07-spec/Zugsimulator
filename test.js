@@ -177,3 +177,25 @@ console.log('PASS: confirmed missing wing releases healthy service without chang
  const b={...p,start:47,path:['F','A','RU','MA','MRT'],stops:['F','A','RU','MRT'],times:[[0,0],[12,13],[25,25],[30,30],[36,36]],fullOrigin:'Offenbach(Main)Ost',fullDestination:'Wiesbaden Hbf',fullEnd:104,unmodeledEnd:true};const r=R.normalizeTrip(b);assert.equal(r.path.join(','),'F,A,RU,MRT,MA,MNO,WOS,WIE');assert.equal(r.start+r.times.at(-1)[1],104);assert(!r.unmodeledEnd);R.validateImport({date:'2026-12-06',trips:[b]});
  const G=require('./tools/gtfs-convert.js');assert.equal(G.station('Mainz Nord'),'MNO');for(const path of [R.mainzWiesbaden,[...R.mainzWiesbaden].reverse()]){const rows=path.map((id,i)=>({id,name:R.stations[id],seq:i,arr:360+i*10,dep:360+i*10}));const trip=G.convertTrip(rows,{type:'S',line:'S 8',name:'S8'},R);assert(trip,'S8 passenger route import');assert.equal(trip.path.join(','),path.join(','));}
  console.log('PASS: Mainz–Wiesbaden passenger corridor, S8 source retention and bidirectional import');}
+
+
+{
+ // Synthetic dispatch states: independent return, normal coupling, and recovery on the next service.
+ const sim=Object.create(R.Engine.prototype);
+ const make=(id,line,station,phase='station')=>({id,name:line,line,type:'RE',station,origin:station,phase,idx:0,track:1,ready:600,start:600,arrival:598,vehicle:'Fzg '+id,reason:'',causes:[],plan:[{id:station,arr:600,dep:600,stop:true},{id:'Z',arr:630,dep:630,stop:true}],actual:{},cancelledStops:[]});
+ const t=make('a','RE1','KO'),q=make('b','RE11','KO');
+ t.wing={gate:'KO',south:true,shared:['KO'],partnerId:q.id,leaderId:t.id};
+ q.wing={...t.wing,partnerId:t.id};
+ const reset=()=>Object.assign(sim,{time:600,trains:[t,q],registry:new Map([[t.id,t],[q.id,q]]),releasedWings:new Set(),pendingCancellations:new Map(),note(){},cause(x,why){x.reason=why;},assignTrack(){return true;}});
+ reset();sim.prepareWings();assert.equal(t.coupledPartner,q.id);assert.equal(q.coupledTo,t.id);assert.equal(t.ready,600);
+ delete t.coupledPartner;delete q.coupledTo;t.wingDone=q.wingDone=false;q.ready=610;
+ reset();sim.prepareWings();assert(t.wingDone&&!t.coupleWait&&!t.coupledPartner);assert.equal(t.ready,600);
+ const prev=make('in','RE11','TR','cancelled'),back=make('back','RE11','KO','awaiting'),later=make('later','RE11','TR','awaiting');
+ prev.finished=580;prev.fullCancellation=true;back.previous=prev.id;back.original=back.plan.map(p=>({...p}));later.previous=back.id;later.original=later.plan.map(p=>({...p}));
+ Object.assign(sim,{time:600,trains:[back,later],registry:new Map([[prev.id,prev],[back.id,back],[later.id,later]]),releasedWings:new Set(),pendingCancellations:new Map()});
+ sim.releaseWaiting();assert.equal(back.phase,'cancelled');assert.equal(later.phase,'station');assert(later.vehicle.startsWith('Ersatzfzg'));assert(!sim.pendingCancellations.has(later.id));
+ const late=make('late','RE1','TR','awaiting'),inbound=make('arriving','RE1','KO','moving');late.previous=inbound.id;late.original=late.plan.map(p=>({...p}));inbound.delay=300;
+ Object.assign(sim,{time:900,trains:[late],registry:new Map([[late.id,late],[inbound.id,inbound]]),pendingCancellations:new Map()});
+ sim.releaseWaiting();assert.equal(late.phase,'awaiting');assert(late.delay>=300);assert(!sim.pendingCancellations.has(late.id));
+ console.log('PASS: independent southbound wing, timely coupling, recovery after missing vehicle and prolonged waiting without cancellation');
+}
