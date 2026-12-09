@@ -125,6 +125,13 @@ class Engine{
  prepareWings(){for(const t of this.trains){const w=t.wing;if(!w||t.wingDone||t.coupledTo||t.coupledPartner||t.phase!=='station'||(t.station!==w.gate&&!(t.turnedFrom&&w.shared.includes(t.station))))continue;
  if(this.releasedWings.has(w.leaderId)){t.wingDone=true;t.coupleWait=false;continue;}
  const q=this.registry.get(w.partnerId);
+ // Confirmed partner cancellation must not strand the other independent service.
+ if(this.pendingCancellations.has(w.partnerId)||(q&&!q.coupledTo&&!q.coupledPartner&&(['cancelled','finished'].includes(q.phase)||q.wingDone))){
+  this.releasedWings.add(w.leaderId);t.wingDone=true;t.coupleWait=false;t.wingOrder=null;
+  if(['Warten auf Zugteil','Bereitstellung des Zugverbands'].includes(t.reason))t.reason='';
+  this.note(t.name+' · Zugteil nicht verfügbar, fährt ohne Vereinigung (Modell)');
+  continue;
+ }
  // A planned departure pair is one train, not two independent platform requests.
  t.coupleWait=true;
  if(w.south&&q&&q.phase==='awaiting'&&q.previous){const p=this.registry.get(q.previous);if(p&&p.phase==='finished'&&p.station===t.station&&!p.wingShortAt&&this.time>=Math.max(q.start,p.finished+TURN)&&Number.isInteger(t.track)){q.phase='station';q.vehicle=p.vehicle;q.arrival=this.time;q.ready=Math.max(q.start,p.finished+TURN)+(q.plan[q.idx].userHold||0);q.actual[q.station]={arr:this.time};q.track=null;}}
