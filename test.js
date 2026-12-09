@@ -168,3 +168,10 @@ console.log('PASS: confirmed missing wing releases healthy service without chang
  assert(!sim.trains.some(t=>t.phase==='awaiting'&&!(t.preparationUntil>sim.time)&&t.delay>=sim.serviceWaitLimit(t)&&!t.pendingTurn));
  assert([...sim.registry.values()].some(t=>t.fullCancellation&&t.reason==='Ausfall wegen verspäteter Fahrzeugbereitstellung'));
  console.log('PASS: bounded vehicle dependency after ten hours of extreme model snow');}
+
+ // Mainz–Wiesbaden: restore clipped passenger service without overwriting original source records.
+ {const p={type:'S',line:'S 8',name:'S8',start:35,path:['MRT','MA','RU','A','F'],stops:['MRT','RU','A','F'],times:[[0,0],[5,5],[11,11],[23,25],[38,39]],fullOrigin:'Wiesbaden Hbf',fullStart:18,unmodeledStart:true};
+ const q=R.normalizeTrip(p);assert.equal(q.path.join(','),'WIE,WOS,MNO,MA,MRT,RU,A,F');assert.equal(q.start,18);assert(q.mainzSupplement&&q.routeEstimated);assert(!q.unmodeledStart);assert.equal(p.path.join(','),'MRT,MA,RU,A,F');R.validateImport({date:'2026-12-06',trips:[p]});
+ const b={...p,start:47,path:['F','A','RU','MA','MRT'],stops:['F','A','RU','MRT'],times:[[0,0],[12,13],[25,25],[30,30],[36,36]],fullOrigin:'Offenbach(Main)Ost',fullDestination:'Wiesbaden Hbf',fullEnd:104,unmodeledEnd:true};const r=R.normalizeTrip(b);assert.equal(r.path.join(','),'F,A,RU,MRT,MA,MNO,WOS,WIE');assert.equal(r.start+r.times.at(-1)[1],104);assert(!r.unmodeledEnd);R.validateImport({date:'2026-12-06',trips:[b]});
+ const G=require('./tools/gtfs-convert.js');assert.equal(G.station('Mainz Nord'),'MNO');for(const path of [R.mainzWiesbaden,[...R.mainzWiesbaden].reverse()]){const rows=path.map((id,i)=>({id,name:R.stations[id],seq:i,arr:360+i*10,dep:360+i*10}));const trip=G.convertTrip(rows,{type:'S',line:'S 8',name:'S8'},R);assert(trip,'S8 passenger route import');assert.equal(trip.path.join(','),path.join(','));}
+ console.log('PASS: Mainz–Wiesbaden passenger corridor, S8 source retention and bidirectional import');}

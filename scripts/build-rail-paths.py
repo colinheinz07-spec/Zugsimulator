@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 def distance(a,b):
     return math.hypot((a[0]-b[0])*111.2,(a[1]-b[1])*111.2*math.cos(math.radians((a[0]+b[0])/2)))
 def model():
-    js="""const fs=require('fs');const R=require('./engine.js');global.window={};eval(fs.readFileSync('data/map-geometry.js','utf8'));console.log(JSON.stringify({segments:Object.values(R.segments),stations:window.RAIL_GEO.stations}));"""
+    js="""const fs=require('fs');const R=require('./engine.js'),G=require('./geo-map.js');global.window={};eval(fs.readFileSync('data/map-geometry.js','utf8'));const {points}=G.coordinates(R,window.RAIL_GEO);console.log(JSON.stringify({segments:Object.values(R.segments),stations:points}));"""
     return json.loads(subprocess.check_output(['node','-e',js],cwd=ROOT))
 def graph_from(data):
     nodes,graph={},{}
@@ -56,7 +56,21 @@ def route(start,end,nodes,graph,fast):
     out.reverse()
     length=sum(distance(a,b) for a,b in zip(out,out[1:]))
     if len(out)<2 or length>cap or length<straight*.5:return None
-    return [[round(a,6),round(b,6)] for a,b in out]
+    # Generalized passenger-map polyline, not a physical track plan.
+    # Preserve endpoints and major bends, remove fine-grained alignment details.
+    def simplify(seq,tolerance=.075):
+        if len(seq)<=2:return seq
+        a,b=seq[0],seq[-1]
+        scale=math.cos(math.radians((a[0]+b[0])/2))
+        dx=(b[0]-a[0])*111.2;dy=(b[1]-a[1])*111.2*scale
+        def deviation(p):
+            x=(p[0]-a[0])*111.2;y=(p[1]-a[1])*111.2*scale
+            t=max(0,min(1,(x*dx+y*dy)/max(1e-12,dx*dx+dy*dy)))
+            return math.hypot(x-t*dx,y-t*dy)
+        k=max(range(1,len(seq)-1),key=lambda i:deviation(seq[i]))
+        if deviation(seq[k])<=tolerance:return [a,b]
+        return simplify(seq[:k+1],tolerance)[:-1]+simplify(seq[k:],tolerance)
+    return [[round(a,4),round(b,4)] for a,b in simplify(out)]
 def main():
     m=model();stations=m['stations'];segments=m['segments']
     vals=list(stations.values())
@@ -66,18 +80,18 @@ def main():
     with urllib.request.urlopen(req,timeout=160) as f:data=json.load(f)
     if data.get('remark'):raise RuntimeError(data['remark'])
     nodes,graph=graph_from(data)
+    target=ROOT/'data'/'rail-paths.json'
+    old=json.loads(target.read_text()).get('paths',{}) if target.exists() else {}
     paths={};missing=[]
     for s in segments:
+        if s['id'] in old:
+            paths[s['id']]=old[s['id']]
+            continue
         a,b=stations.get(s['a']),stations.get(s['b'])
         p=route(a,b,nodes,graph,s['type']=='Schnellfahrstrecke') if a and b else None
         if p:paths[s['id']]=p
         else:missing.append(s['id'])
     if not paths:raise RuntimeError('No valid paths found; existing data not overwritten')
-    target=ROOT/'data'/'rail-paths.json'
-    if target.exists():
-        old=json.loads(target.read_text()).get('paths',{})
-        for s in segments:
-            if s['id'] not in paths and s['id'] in old:paths[s['id']]=old[s['id']]
     payload={'source':'OpenStreetMap contributors','license':'ODbL 1.0','source_url':'https://www.openstreetmap.org/copyright','method':'Automated passenger corridor map matching; not surveyed or operational track assignments','paths':paths}
     target.write_text(json.dumps(payload,ensure_ascii=False,separators=(',',':'))+'\n')
     print(f'{len(paths)}/{len(segments)} model sections with display geometry; {len(missing)} not matched in this run.')
