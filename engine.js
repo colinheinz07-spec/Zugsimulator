@@ -129,7 +129,7 @@ class Engine{
  get templates(){return this.dayPlan(Math.floor(this.time/1440)).trips;}
  get links(){return this.dayPlan(Math.floor(this.time/1440)).links;}
  templateFor(id){const m=/^D(-?\d+)-(\d+)$/.exec(id||'');return m?this.dayPlan(Number(m[1])).trips[Number(m[2])]:null;}
- serviceWaitLimit(t){return /^(S|S-Bahn)$/i.test(t.type)||/^S\s*\d/i.test(t.line||'')?60:120;}
+
  scheduledDispatch(id,minutes,reason='',cancel=false){
   const m=/^D(-?\d+)-(\d+)$/.exec(id||''),p=this.templateFor(id);
   if(!m||!p||this.spawned.has(id)||Number(m[1])*1440+p.start<=this.time||!Number.isInteger(minutes)||minutes<0||minutes>1440||((minutes||cancel)&&!String(reason).trim()))return false;
@@ -160,7 +160,7 @@ class Engine{
  finishShortWing(t){if(!t.wingShortAt||t.phase!=='station'||t.station!==t.wingShortAt||t.fault)return false;const i=t.idx;t.cancelledStops=t.original.slice(t.original.findIndex(p=>p.id===t.station)+1).filter(p=>p.stop).map(p=>p.id);t.plan=t.plan.slice(0,i+1);t.destination=t.station;t.fullDestination=null;t.headsign=null;t.track=null;t.coupleWait=false;t.wingDone=true;t.wingOrder=null;t.vehicleState='Abgestellt (Modell)';t.reason='Zugvereinigung aufgehoben';this.finish(t);this.note(t.name+' · Zugteil abgestellt (Modell)');return true;}
  rebaseShortReturn(t,prev){if(!prev?.wingShortAt||t.shortReturn)return;const i=t.plan.findIndex(p=>p.id===prev.wingShortAt);if(i<1)return;t.cancelledStops=t.original.slice(0,i).filter(p=>p.stop).map(p=>p.id);t.plan=t.plan.slice(i);t.origin=t.station=t.plan[0].id;t.shortReturn=true;t.wingDone=true;t.coupleWait=false;t.wingOrder=null;if(t.wing)this.releasedWings.add(t.wing.leaderId);this.note(t.name+' · verkürzte Folgefahrt aus vorhandenem Zugteil (Modell)');}
  prepareWings(){for(const t of this.trains){const w=t.wing;if(!w||t.wingDone||t.coupledTo||t.coupledPartner||t.phase!=='station'||(t.station!==w.gate&&!(t.turnedFrom&&w.shared.includes(t.station))))continue;
- if(this.releasedWings.has(w.leaderId)){t.wingDone=true;t.coupleWait=false;continue;}
+ if(this.releasedWings.has(w.leaderId)){t.wingDone=true;t.coupleWait=false;t.wingOrder=null;if(['Warten auf Zugteil','Bereitstellung des Zugverbands'].includes(t.reason))t.reason='';continue;}
  const q=this.registry.get(w.partnerId);
  // Confirmed partner cancellation must not strand the other independent service.
  if(this.pendingCancellations.has(w.partnerId)||(q&&!q.coupledTo&&!q.coupledPartner&&(['cancelled','finished'].includes(q.phase)||q.wingDone))){
@@ -169,15 +169,26 @@ class Engine{
   this.note(t.name+' · Zugteil nicht verfügbar, fährt ohne Vereinigung (Modell)');
   continue;
  }
- // A planned departure pair is one train, not two independent platform requests.
- t.coupleWait=true;
+ // Only the northbound Trier pair may wait; other coupling is opportunistic.
+ const allowWait=!w.south&&w.gate==='TR'&&t.station===w.gate; t.coupleWait=allowWait;
  if(w.south&&q&&q.phase==='awaiting'&&q.previous){const p=this.registry.get(q.previous);if(p&&p.phase==='finished'&&p.station===t.station&&!p.wingShortAt&&this.time>=Math.max(q.start,p.finished+TURN)&&Number.isInteger(t.track)){q.phase='station';q.vehicle=p.vehicle;q.arrival=this.time;q.ready=Math.max(q.start,p.finished+TURN)+(q.plan[q.idx].userHold||0);q.actual[q.station]={arr:this.time};q.track=null;}}
- if(w.south&&q&&q.phase==='station'&&q.station===t.station&&!q.wingDone&&!q.fault&&!t.fault&&(Number.isInteger(t.track)||Number.isInteger(q.track))){const track=Number.isInteger(t.track)?t.track:q.track;t.track=q.track=track;t.trackWait=q.trackWait=false;}
+ if(!allowWait){
+    const ready=x=>!!x&&x.phase==='station'&&x.station===t.station&&!x.wingDone&&!x.fault&&!(x.preparationUntil>this.time)&&x.ready<=this.time;
+    if(!ready(t)||!ready(q)){
+      if(ready(t)){
+        this.releasedWings.add(w.leaderId);
+        for(const x of [t,q])if(x&&!x.coupledTo&&!x.coupledPartner){x.wingDone=true;x.coupleWait=false;x.wingOrder=null;if(['Warten auf Zugteil','Bereitstellung des Zugverbands'].includes(x.reason))x.reason='';}
+        this.note(t.name+' · fährt ohne nicht bereitstehenden Zugteil (Modell)');
+      }
+      continue;
+    }
+  }
+  if(w.south&&q&&q.phase==='station'&&q.station===t.station&&!q.wingDone&&!q.fault&&!t.fault&&(Number.isInteger(t.track)||Number.isInteger(q.track))){const track=Number.isInteger(t.track)?t.track:q.track;t.track=q.track=track;t.trackWait=q.trackWait=false;}
  if(t.fault||t.preparationUntil>this.time||!Number.isInteger(t.track)||!q||q.fault||q.preparationUntil>this.time||!Number.isInteger(q.track)||q.phase!=='station'||q.station!==t.station||q.wingDone){
-    const planned=t.plan?.[t.idx]?.dep;
-    if(this.settings&&!t.fault&&!(t.preparationUntil>this.time)&&Number.isFinite(planned)&&this.time-planned>=this.serviceWaitLimit(t)&&this.releaseWing(t))continue;
-   // A delayed planned partner is not an implicit permission to leave alone.
-   if(this.time>=t.ready)this.cause(t,w.south?'Bereitstellung des Zugverbands':'Warten auf Zugteil');continue;
+
+
+ // Northbound Trier requires an explicit dispatch decision.
+   if(allowWait&&this.time>=t.ready)this.cause(t,'Warten auf Zugteil');continue;
  }
  const lead=t.id===w.leaderId?t:q,follow=lead===t?q:t;
  const prevLead=this.registry.get(lead.previous),prevFollow=this.registry.get(follow.previous);const order=w.south?(prevLead?.lastConsist&&prevLead.lastConsistPartner===prevFollow?.id?[...prevLead.lastConsist].reverse():['RE1','RE11']):(follow.arrival<=lead.arrival?['RE11','RE1']:['RE1','RE11']);
@@ -278,9 +289,17 @@ class Engine{
  const a=t.plan[i],b=t.plan[i+1],id=key(a.id,b.id);if(!segments[id]||this.active(id).length)return scheduled;
  const regional=['RB','S'].includes(t.type),night=['NJ','EN'].includes(t.type),day=Math.floor((t.start??t.plan[0].dep)/1440),line=(t.line||'').replace(/\s/g,'');
  const samples=(this.referenceIndex(day).get(this.referenceKey(a,b))||[]).filter(q=>q.dep!==a.dep&&(night?['IC','EC','NJ','EN'].includes(q.type):q.type===t.type&&(!regional&&t.type!=='RE'||q.line===line)));
- if(samples.length<(regional?3:2))return scheduled;
- const values=samples.map(q=>q.run).filter(n=>Number.isFinite(n)&&n>=1).sort((a,b)=>a-b);if(values.length<(regional?3:2))return scheduled;
- const typical=values[Math.floor(values.length*.6)],excess=scheduled-typical;
+
+ const values=samples.map(q=>q.run).filter(n=>Number.isFinite(n)&&n>=1).sort((a,b)=>a-b);
+ let typical;
+ if(values.length>=(regional?3:2))typical=values[Math.floor(values.length*.6)];
+ else if(night){
+   // Conservative fallback to abstract game timing, not a real-world running-time claim.
+   const modeled=Math.ceil(travel(a.id,b.id,'NJ')*1.15);
+   if(scheduled<modeled*1.5||scheduled-modeled<8)return scheduled;
+   typical=modeled;
+ }else return scheduled;
+ const excess=scheduled-typical;
  // Retain a margin from the comparison; no gain from equal or nearly equal timings.
  const reserve=regional?(excess>=4?1:0):t.type==='RE'?Math.min(2,Math.max(0,Math.floor((excess-1)*.5))):night?Math.max(0,Math.floor((excess-1)*.85)):Math.max(0,Math.floor((excess-1)*.65));
  return scheduled-Math.min(late,reserve);}
@@ -318,9 +337,9 @@ class Engine{
  if(!canUse&&reversed.length>1){const plan=makePlan(reversed.map(p=>p.id),reverseStops,t.type,start);const id='R'+(++this.returnSerial);const q={id,name:t.name+' ↩',type:t.type,line:t.line,plan,original:plan.map(p=>({...p})),idx:0,station,phase:'awaitingReturn',ready:start,arrival:start,delay:0,reason:'',causes:[],start,origin:station,destination:plan.at(-1).id,rerouted:false,previous:t.id,next:null,actual:{},cancelledStops:[],vehicle:t.vehicle,returnOf:t.id,wingDone:true};this.registry.set(id,q);this.trains.push(q);this.note(q.name+' · Modell-Rückfahrt ab '+fmt(start));}
  t.cancelledStops=t.original.slice(t.original.findIndex(p=>p.id===t.station)+1).filter(p=>p.stop).map(p=>p.id);t.plan=t.plan.slice(0,t.idx+1);t.destination=t.station;t.turned=true;t.phase='cancelled';t.finished=this.time;t.actual[t.station]={...(t.actual[t.station]||{}),arr:t.arrival};this.note(t.name+' endet vorzeitig in '+stations[t.station]+'; Rückfahrt wird dort beginnen');}
  releaseWaiting(){for(const t of this.trains){if(t.phase!=='awaiting')continue;if(t.preparationUntil>this.time){this.cause(t,t.preparationReason||'Verspätete Bereitstellung des Zuges');this.delay(t);continue;}const prev=this.registry.get(t.previous);this.rebaseShortReturn(t,prev);t.delay=Math.max(0,this.time-t.plan[0].dep);if(prev&&prev.vehicle)t.vehicle=prev.vehicle;if(!prev){t.previous=null;t.vehicle='Fzg '+t.id;t.phase='station';t.ready=Math.max(t.start,this.time)+(t.plan[0].userHold||0);t.arrival=this.time;t.actual[t.station]={arr:this.time};this.note(t.name+' beginnt einen neuen Modellumlauf');continue;}if(!['finished','cancelled'].includes(prev.phase)){const plannedTurn=prev.returnMode==='scheduled'&&prev.turnAt&&t.original.some(p=>p.id===prev.turnAt)?prev.turnAt:null;const p=plannedTurn?t.original.find(p=>p.id===plannedTurn):t.original[0];const prevTarget=plannedTurn?prev.plan.find(q=>q.id===plannedTurn):prev.plan.at(-1);t.pendingTurn=plannedTurn;if(!t.shortReturn)t.cancelledStops=plannedTurn?t.original.slice(0,t.original.indexOf(p)).filter(q=>q.stop).map(q=>q.id):[];t.delay=Math.max(0,this.time-p.dep,(prevTarget?.arr??this.time)+prev.delay+TURN-p.dep);if(t.delay)this.cause(t,prev.reason==='Notarzteinsatz an der Strecke'&&this.events.some(e=>e.reason===prev.reason&&e.end>this.time)?prev.reason:'Verspätung aus vorheriger Fahrt');
- if(this.settings&&!plannedTurn&&t.delay>=this.serviceWaitLimit(t)){t.vehicle=null;this.markCancelled(t,'Ausfall wegen verspäteter Fahrzeugbereitstellung');}continue;}
- if(prev.fullCancellation&&(!prev.vehicle||prev.station!==t.station)){if(this.settings&&t.delay>=this.serviceWaitLimit(t)){t.vehicle=null;this.markCancelled(t,'Ausfall wegen verspäteter Fahrzeugbereitstellung');continue;}t.previous=null;t.vehicle='Ersatzfzg '+t.id;t.vehicleState='Ersatzbereitstellung (Modellannahme)';t.ready=Math.max(t.start,prev.finished??this.time)+(t.plan[0].userHold||0);if(this.time<t.ready||!this.assignTrack(t,t.station)){t.previous=prev.id;continue;}t.phase='station';t.arrival=this.time;t.actual[t.station]={arr:this.time};this.note(t.name+' · Ersatzfahrzeug bereitgestellt (Modell)');continue;}
- if(prev.returnSynthetic){t.phase='cancelled';t.finished=this.time;t.cancelledStops=t.original.filter(p=>p.stop).map(p=>p.id);this.cause(t,'Fahrzeug auf disponierter Rückfahrt');continue;}if(prev.turned&&!t.turnedFrom){const idx=t.plan.findIndex(p=>p.id===prev.station);if(idx<0){t.phase='cancelled';t.finished=this.time;t.cancelledStops=t.original.filter(p=>p.stop).map(p=>p.id);continue;}t.cancelledStops=t.plan.slice(0,idx).filter(p=>p.stop).map(p=>p.id);t.plan=t.plan.slice(idx);if(!t.plan[0].stop){t.plan[0].stop=true;t.plan[0].extraCall=true;t.plan[0].extraDwell=2;(t.extraCalls??=[]).push(t.plan[0].id);}t.station=t.plan[0].id;t.origin=t.station;t.turnedFrom=prev.id;}else if(!prev.turned&&prev.station!==t.station){t.phase='cancelled';t.finished=this.time;t.cancelledStops=t.original.filter(p=>p.stop).map(p=>p.id);this.cause(t,'Fehlendes Fahrzeug');continue;}t.pendingTurn=null;if(prev.vehicleState)prev.vehicleState='Wieder eingesetzt (Modell)';t.ready=Math.max(t.plan[0].dep,prev.turnReady??(prev.finished+TURN))+(t.plan[0].userHold||0);t.arrival=Math.max(t.plan[0].arr,prev.turnReady??(prev.finished+TURN));t.delay=Math.max(0,t.ready-t.plan[0].dep,this.time-t.plan[0].dep);if(t.delay)this.cause(t,'Verspätung aus vorheriger Fahrt');if(this.settings&&!prev.turned&&t.delay>=this.serviceWaitLimit(t)){t.vehicle=null;this.markCancelled(t,'Ausfall wegen verspäteter Fahrzeugbereitstellung');continue;}if(this.time<t.ready)continue;if(!this.assignTrack(t,t.station))continue;t.phase='station';t.actual[t.station]={arr:this.time};if(t.delay)this.cause(t,'Verspätung aus vorheriger Fahrt');this.note(t.name+' übernimmt '+(t.vehicle||'Fahrzeug')+(t.delay?' mit +'+t.delay+' min':' pünktlich'));}}
+ continue;}
+ if(prev.phase==='cancelled'&&!prev.turned&&!prev.returnSynthetic&&(!prev.vehicle||prev.station!==t.station)){if(t.origin==='KO'&&/^RE\s*(1|11)$/i.test(t.line)){t.vehicle=null;this.markCancelled(t,'Zugteil der Vorleistung nicht verfügbar');continue;}t.previous=null;t.vehicle='Ersatzfzg '+t.id;t.vehicleState='Ersatzbereitstellung (Modellannahme)';t.ready=Math.max(t.start,prev.finished??this.time)+(t.plan[0].userHold||0);if(this.time<t.ready||!this.assignTrack(t,t.station)){t.previous=prev.id;continue;}t.phase='station';t.arrival=this.time;t.actual[t.station]={arr:this.time};this.note(t.name+' · Ersatzfahrzeug bereitgestellt (Modell)');continue;}
+ if(prev.returnSynthetic){t.vehicle=null;this.markCancelled(t,'Fahrzeug auf disponierter Rückfahrt');continue;}if(prev.turned&&!t.turnedFrom){const idx=t.plan.findIndex(p=>p.id===prev.station);if(idx<0){t.vehicle=null;this.markCancelled(t,'Fahrzeug nicht am vorgesehenen Startort');continue;}t.cancelledStops=t.plan.slice(0,idx).filter(p=>p.stop).map(p=>p.id);t.plan=t.plan.slice(idx);if(!t.plan[0].stop){t.plan[0].stop=true;t.plan[0].extraCall=true;t.plan[0].extraDwell=2;(t.extraCalls??=[]).push(t.plan[0].id);}t.station=t.plan[0].id;t.origin=t.station;t.turnedFrom=prev.id;}else if(!prev.turned&&prev.station!==t.station){t.vehicle=null;this.markCancelled(t,'Fehlendes Fahrzeug');continue;}t.pendingTurn=null;if(prev.vehicleState)prev.vehicleState='Wieder eingesetzt (Modell)';t.ready=Math.max(t.plan[0].dep,prev.turnReady??(prev.finished+TURN))+(t.plan[0].userHold||0);t.arrival=Math.max(t.plan[0].arr,prev.turnReady??(prev.finished+TURN));t.delay=Math.max(0,t.ready-t.plan[0].dep,this.time-t.plan[0].dep);if(t.delay)this.cause(t,'Verspätung aus vorheriger Fahrt');if(this.time<t.ready)continue;if(!this.assignTrack(t,t.station))continue;t.phase='station';t.actual[t.station]={arr:this.time};if(t.delay)this.cause(t,'Verspätung aus vorheriger Fahrt');this.note(t.name+' übernimmt '+(t.vehicle||'Fahrzeug')+(t.delay?' mit +'+t.delay+' min':' pünktlich'));}}
  step(){const nextDay=Math.floor((this.time+1)/1440);if(this.calendar&&!this.calendar.days[this.dateFor(nextDay)]){this.exhausted=true;return;}this.time++;this.spawn();for(const t of this.trains){if(t.phase==='awaitingReturn'&&this.time>=t.ready&&this.assignTrack(t,t.station)){t.phase='station';t.arrival=this.time;t.actual[t.station]={arr:this.time};}if(t.phase==='station'&&!t.coupledTo&&!Number.isInteger(t.track))this.assignTrack(t,t.station);}for(const t of this.trains)if(t.fault&&t.fault.end<=this.time)this.clearFault(t);this.generateEvents();this.applyAutoEnds();for(const e of this.events)if(e.end===this.time)this.note('Störung beendet: '+e.reason);
  for(const t of this.trains.filter(q=>q.phase==='moving'&&!q.coupledTo).sort((a,b)=>Number(this.workSection(b.seg))-Number(this.workSection(a.seg))||b.progress-a.progress)){if(t.fault){this.cause(t,t.fault.reason);this.delay(t);continue;}const a=this.active(t.seg);const closure=a.find(e=>e.kind==='closed');if(closure){this.cause(t,closure.reason);this.delay(t);continue;}const factor=this.slowFactor(a);const peers=this.trains.filter(q=>q!==t&&q.phase==='moving'&&!q.coupledTo&&q.seg===t.seg);const ahead=peers.filter(q=>q.from===t.from&&q.depart<t.depart&&q.id!==t.virtualPass);const failed=ahead.find(q=>q.fault);if(!t.virtualPass&&failed&&failed.fault.reason==='Technische Störung am Zug'&&ahead.length===1&&peers.every(q=>q.from===t.from&&!q.virtualPass)&&!a.some(x=>x.kind==='limited'&&x.sourceTrainId!==failed.id)&&failed.fault.end-this.time>=5){t.virtualPass=failed.id;t.passWaitUntil=this.time+4;this.cause(t,'Technische Störung an einem anderen Zug');this.note(t.name+' · virtuelles Ausweichen mit zusätzlicher Fahrzeit');}if(t.passWaitUntil>this.time){t.blockedByFault=true;this.delay(t);continue;}const blocking=ahead.filter(q=>q.id!==t.virtualPass);const cap=blocking.length?Math.max(t.progress,Math.min(...blocking.map(q=>q.progress))-this.separation(t)):1;t.progress=Math.min(1,cap,t.progress+factor/t.runtime);t.blockedByFault=false;if(cap<1&&t.progress>=cap){const q=blocking.find(q=>q.fault||q.blockedByFault)||blocking[0];t.blockedByFault=!!(q.fault||q.blockedByFault);this.cause(t,this.blockerReason(q));}if(factor<1)this.cause(t,a.find(e=>e.kind==='slow').reason);this.delay(t);if(t.progress>=1-1e-8){if(!this.assignTrack(t,t.to)){t.progress=0.999;continue;}t.virtualPass=null;t.passWaitUntil=null;t.blockedByFault=false;t.idx++;t.station=t.plan[t.idx].id;t.arrival=this.time;t.actual[t.station]={arr:this.time};t.seg=null;t.phase='station';const p=t.plan[t.idx];t.delay=Math.max(0,this.time-p.arr);if(this.finishShortWing(t))continue;if(t.turnAt===t.station&&!t.coupledPartner){this.executeReturn(t);continue;}if(t.endAt===t.station&&!t.coupledTo){this.executeEnd(t);continue;}if(t.idx===t.plan.length-1){this.finish(t);continue;}t.ready=Math.max(p.dep,this.time+this.dwell(t,p));this.delay(t);}}
  this.syncWings();this.releaseWaiting();this.prepareWings();
