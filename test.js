@@ -199,3 +199,18 @@ console.log('PASS: confirmed missing wing releases healthy service without chang
  sim.releaseWaiting();assert.equal(late.phase,'awaiting');assert(late.delay>=300);assert(!sim.pendingCancellations.has(late.id));
  console.log('PASS: independent southbound wing, timely coupling, recovery after missing vehicle and prolonged waiting without cancellation');
 }
+
+{
+ const spec=(line,path)=>({type:'RE',line,name:line,path,stops:path,start:600});
+ const s=new R.Engine([spec('RE1',['K','BR','B','BG','R']),spec('RE2',['K','BR','B','BG','R']),spec('RE1',['R','BG','B','BR','K'])]);s.settings.automatic=false;
+ const ev=s.incident(R.key('B','BG'),'Notarzteinsatz an der Strecke','closed',480);
+ assert(s.configureLineEnd(ev.id,'RE1','B','BR',false));assert(s.configureLineEnd(ev.id,'RE1','BG','BG',false));
+ assert(!s.configureLineEnd(ev.id,'RE2','B','R',false));
+ const future={line:'RE1',phase:'scheduled',idx:0,plan:R.planFor(spec('RE1',['K','BR','B','BG','R']),600)};
+ assert.equal(s.previewLineEnd(future).p.id,'BR');assert.equal(s.previewLineEnd({...future,line:'RE2'}),null);
+ assert(s.configureLineEnd(ev.id,'RE1','B','B',false));assert.equal(s.previewLineEnd(future).p.id,'B');
+ assert(s.configureLineEnd(ev.id,'RE1','B','BR',false));s.advance(300);
+ const q=s.registry.get('D0-0');assert.equal(q.destination,'BR');assert.equal(q.phase,'cancelled');assert(s.displayReasons(q).includes(ev.reason));
+ assert(!s.registry.get('D0-1').endReason);
+ console.log('PASS: immediate per-line directional closure rules, edits, future trains and incident reason');
+}
