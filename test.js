@@ -214,3 +214,14 @@ console.log('PASS: confirmed missing wing releases healthy service without chang
  assert(!s.registry.get('D0-1').endReason);
  console.log('PASS: immediate per-line directional closure rules, edits, future trains and incident reason');
 }
+
+{
+ const spec={type:'RE',line:'RE Test',name:'RE Test',path:['K','BR','B'],stops:['K','BR','B'],start:600};
+ const s=new R.Engine([spec]);s.settings.automatic=false;
+ assert(s.scheduledDispatch('D0-0',30,'Verspätetes Personal'));s.advance(240);
+ const t=s.registry.get('D0-0');assert.equal(t.preparationUntil,630);assert(!Number.isFinite(t.actual.K.dep));
+ assert(s.setPreparation(t,0));s.advance(1);assert(Number.isFinite(t.actual.K.dep));assert(!s.displayReasons(t).includes('Verspätetes Personal'));
+ const b=new R.Engine([spec]);b.settings.automatic=false;const ev=b.incident(R.key('BR','B'),'Brand an der Strecke','closed',480);
+ assert(b.configureLineEnd(ev.id,'RE Test','BR','BR',false));assert(b.configureLineEnd(ev.id,'RE Test','BR',null));b.advance(300);assert(!b.registry.get('D0-0').endReason);
+ console.log('PASS: resetting previously scheduled preparation after spawn and removing a closure rule');
+}
