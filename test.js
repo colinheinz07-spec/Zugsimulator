@@ -151,3 +151,20 @@ console.log('PASS: fictional construction queue drains in both directions withou
  for(const south of [false,true]){const {t}=make(south,'moving');assert(t.coupleWait&&!t.wingDone,'ordinary delay is not a cancellation');}
 }
 console.log('PASS: confirmed missing wing releases healthy service without changing departure time');
+
+ // Pre-start dispatch is persistent, reversible and has a passenger-visible reason.
+ {const sim=new R.Engine();sim.settings.automatic=false;const x=sim.upcoming(180)[0],id='D'+x.day+'-'+x.i;
+ assert(!sim.scheduledDispatch(id,25,''));assert(sim.scheduledDispatch(id,25,'Verspätetes Personal'));
+ assert(sim.scheduledDispatch(id,0,'Personalmangel',true));assert.equal(sim.pendingCancellations.get(id),'Personalmangel');
+ assert(sim.scheduledDispatch(id,25,'Verspätetes Personal'));assert(!sim.pendingCancellations.has(id));
+ sim.advance(x.start-sim.time);const t=sim.registry.get(id);assert.equal(t.preparationUntil,x.start+25);assert.equal(t.preparationReason,'Verspätetes Personal');
+ const future=sim.upcoming(180)[0],fid='D'+future.day+'-'+future.i;assert(sim.scheduledDispatch(fid,0,'Personalmangel',true));sim.advance(future.start-sim.time);assert.equal(sim.registry.get(fid).phase,'cancelled');assert.equal(sim.registry.get(fid).reason,'Personalmangel');
+ const q=sim.activeTrains.find(q=>!q.wing&&sim.stopTargets(q).some(p=>p.stop&&!p.extraCall)),p=sim.stopTargets(q).find(p=>p.stop&&!p.extraCall);
+ assert(sim.setHold(q,p.id,17,'Anschluss'));assert(sim.displayReasons(q,p.id).includes('Anschluss'));assert(sim.setHold(q,p.id,0));assert(!sim.displayReasons(q,p.id).includes('Anschluss'));
+ const ev=sim.incident(R.key('K','S'),'Notarzteinsatz auf der Strecke','slow',120);assert.equal(ev.kind,'closed');assert.equal(ev.reason,'Notarzteinsatz an der Strecke');
+ console.log('PASS: pre-start dispatch, cancellation reasons, planned holds and medical closure wording');}
+ // Ten hours of extreme model snowfall: never leave a non-turning service waiting past its vehicle limit.
+ {const sim=new R.Engine();sim.settings.automatic=false;assert.equal(sim.serviceWaitLimit({type:'S'}),60);assert.equal(sim.serviceWaitLimit({type:'RE'}),120);sim.setWeather('snow','all',4,600);sim.advance(600);
+ assert(!sim.trains.some(t=>t.phase==='awaiting'&&!(t.preparationUntil>sim.time)&&t.delay>=sim.serviceWaitLimit(t)&&!t.pendingTurn));
+ assert([...sim.registry.values()].some(t=>t.fullCancellation&&t.reason==='Ausfall wegen verspäteter Fahrzeugbereitstellung'));
+ console.log('PASS: bounded vehicle dependency after ten hours of extreme model snow');}
