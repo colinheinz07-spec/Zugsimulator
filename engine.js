@@ -139,7 +139,7 @@ class Engine{
   reason=canonicalReason(String(reason).trim());this.pendingDispatch.set(id,{minutes,reason,cancel});
   if(cancel)this.pendingCancellations.set(id,reason);this.note(nameFor(p,Number(m[2]))+' · '+(cancel?'Vollausfall':('+'+minutes+' min Bereitstellung'))+' · '+reason);return true;
  }
- applyScheduledDispatch(t){const d=this.pendingDispatch?.get(t.id);if(!d||d.cancel)return;if(d.minutes){t.preparationUntil=t.start+d.minutes;t.preparationReason=d.reason;t.ready=Math.max(t.ready,t.preparationUntil);this.cause(t,d.reason);this.delay(t);}}
+ applyScheduledDispatch(t){const d=this.pendingDispatch?.get(t.id);if(!d||d.cancel)return;if(d.minutes){t.preparationUntil=t.start+d.minutes;t.preparationReason=d.reason;this.cause(t,d.reason);this.delay(t);}}
  displayReasons(t,station=null){const reasons=[];if(t.endReason)reasons.push(t.endReason);if(t.preparationUntil>this.time&&t.preparationReason)reasons.push(t.preparationReason);if(t.reason)reasons.push(t.reason);for(const p of t.plan||[]){if(p.userHold&&p.userHoldReason&&!Number.isFinite(t.actual?.[p.id]?.dep)&&(station===null||p.id===station))reasons.push(p.userHoldReason);}return [...new Set(reasons)].join(' · ');}
  upcoming(minutes=180){const d=Math.floor(this.time/1440),out=[];for(let day=d-1;day<=d+1;day++){this.dayPlan(day).trips.forEach((p,i)=>{const start=day*1440+p.start;if(start>this.time&&start<=this.time+minutes)out.push({p,i,day,start});});}return out;}
  note(msg){this.log.unshift({time:this.time,msg});this.log=this.log.slice(0,100);}
