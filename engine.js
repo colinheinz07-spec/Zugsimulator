@@ -164,7 +164,7 @@ class Engine{
  releaseReturnPair(id){const m=/^D(-?\d+)-(\d+)$/.exec(id);if(!m)return;const next=this.dayPlan(Number(m[1])).links.next[Number(m[2])];if(next===undefined)return;const nextId='D'+m[1]+'-'+next,w=this.wingFor(nextId);if(!w)return;this.releasedWings.add(w.leaderId);for(const key of [nextId,w.partnerId]){const q=this.registry.get(key);if(q&&!q.coupledTo&&!q.coupledPartner){q.wingDone=true;q.coupleWait=false;q.wingOrder=null;if(q.reason==='Warten auf Zugteil')q.reason='';}}}
  finishShortWing(t){if(!t.wingShortAt||t.phase!=='station'||t.station!==t.wingShortAt||t.fault)return false;const i=t.idx;t.cancelledStops=t.original.slice(t.original.findIndex(p=>p.id===t.station)+1).filter(p=>p.stop).map(p=>p.id);t.plan=t.plan.slice(0,i+1);t.destination=t.station;t.fullDestination=null;t.headsign=null;t.track=null;t.coupleWait=false;t.wingDone=true;t.wingOrder=null;t.vehicleState='Abgestellt (Modell)';t.reason='Zugvereinigung aufgehoben';this.finish(t);this.note(t.name+' · Zugteil abgestellt (Modell)');return true;}
  rebaseShortReturn(t,prev){if(!prev?.wingShortAt||t.shortReturn)return;const i=t.plan.findIndex(p=>p.id===prev.wingShortAt);if(i<1)return;t.cancelledStops=t.original.slice(0,i).filter(p=>p.stop).map(p=>p.id);t.plan=t.plan.slice(i);t.origin=t.station=t.plan[0].id;t.shortReturn=true;t.wingDone=true;t.coupleWait=false;t.wingOrder=null;if(t.wing)this.releasedWings.add(t.wing.leaderId);this.note(t.name+' · verkürzte Folgefahrt aus vorhandenem Zugteil (Modell)');}
- prepareWings(){for(const t of this.trains){const w=t.wing;if(t.coupleWait&&(!w||w.south||t.station!=='TR'||t.wingDone)){t.coupleWait=false;if(t.reason==='Warten auf Zugteil')t.reason='';}if(!w||t.wingDone||t.coupledTo||t.coupledPartner||t.phase!=='station'||t.station!==w.gate)continue;
+ prepareWings(){for(const t of this.trains){const w=t.wing;if(t.coupleWait&&(!w||t.station!==w.gate||t.wingDone||w.south&&!t.replacementOf&&!this.registry.get(w.partnerId)?.replacementOf)){t.coupleWait=false;if(t.reason==='Warten auf Zugteil')t.reason='';}if(!w||t.wingDone||t.coupledTo||t.coupledPartner||t.phase!=='station'||t.station!==w.gate)continue;
  if(this.releasedWings.has(w.leaderId)){t.wingDone=true;t.coupleWait=false;t.wingOrder=null;if(['Warten auf Zugteil','Bereitstellung des Zugverbands'].includes(t.reason))t.reason='';continue;}
  const q=this.registry.get(w.partnerId);
  // Confirmed partner cancellation must not strand the other independent service.
@@ -175,7 +175,7 @@ class Engine{
   continue;
  }
  // Only the northbound Trier pair may wait; other coupling is opportunistic.
- const allowWait=!w.south&&w.gate==='TR'&&t.station===w.gate&&!t.replacementOf&&!q?.replacementOf; t.coupleWait=allowWait;
+ const explicitReplacement=!!(t.replacementOf||q?.replacementOf);const allowWait=(!w.south&&w.gate==='TR'||explicitReplacement)&&t.station===w.gate; t.coupleWait=allowWait;
  if(w.south&&q&&q.phase==='awaiting'&&q.previous){const p=this.registry.get(q.previous);if(p&&p.phase==='finished'&&p.station===t.station&&!p.wingShortAt&&this.time>=Math.max(q.start,p.finished+TURN)&&Number.isInteger(t.track)){q.phase='station';q.vehicle=p.vehicle;q.arrival=this.time;q.ready=Math.max(q.start,p.finished+TURN)+(q.plan[q.idx].userHold||0);q.actual[q.station]={arr:this.time};q.track=null;}}
  if(!allowWait){
     const ready=x=>!!x&&x.phase==='station'&&x.station===t.station&&!x.wingDone&&!x.fault&&!(x.preparationUntil>this.time)&&x.ready<=this.time;
@@ -241,9 +241,9 @@ class Engine{
  for(const key of ids){const live=this.registry.get(key);if(live){this.setStopControl(live,station,minutes,kind,reason);continue;}const controls=this.pendingStopControls.get(key)||new Map();if(minutes)controls.set(station,{minutes,kind,reason});else controls.delete(station);this.pendingStopControls.set(key,controls);}return true;}
  addStop(t,id,minutes=2){return this.setStopControl(t,id,minutes,'extra');}
  setHold(t,id,minutes,reason=''){return this.setStopControl(t,id,minutes,'hold',reason);}
- replacementTargets(id){
+ replacementTargets(id,allowCoupled=false){
  const t=this.registry.get(id),spec=this.templateFor(id),m=/^D(-?\d+)-(\d+)$/.exec(id||'');
- if(t?.replacementOf||t?.coupledTo||t?.coupledPartner||[...this.registry.values()].some(q=>q.replacementOf===id&&q.phase!=='cancelled'))return [];
+ if(t?.replacementOf||!allowCoupled&&(t?.coupledTo||t?.coupledPartner)||[...this.registry.values()].some(q=>q.replacementOf===id&&q.phase!=='cancelled'))return [];
  if(t?.phase!=='cancelled'&&!t?.endAt&&!this.pendingCancellations.has(id))return [];
  const plan=t?.original||(spec&&m?planFor(spec,Number(m[1])*1440+spec.start):[]);
  if(plan.length<2)return [];
@@ -251,8 +251,8 @@ class Engine{
  if(cut<0)return [];
  return plan.slice(cut,-1).filter(p=>p.stop).map(p=>({...p}));
  }
- planReplacement(id,station,minutes,name=''){
- if(!Number.isInteger(minutes)||minutes<0||minutes>1440||!this.replacementTargets(id).some(p=>p.id===station))return false;
+ planReplacement(id,station,minutes,name='',paired=false){
+ if(!Number.isInteger(minutes)||minutes<0||minutes>1440||!this.replacementTargets(id,paired).some(p=>p.id===station))return false;
  const t=this.registry.get(id),spec=this.templateFor(id),m=/^D(-?\d+)-(\d+)$/.exec(id||'');
  const source=t?.original||planFor(spec,Number(m[1])*1440+spec.start),idx=source.findIndex(p=>p.id===station);
  const availableAt=this.time+minutes,start=source[idx].dep,ready=Math.max(availableAt,start);
@@ -266,7 +266,7 @@ class Engine{
  const next=t?.next||(nextIndex===undefined?null:'D'+m[1]+'-'+nextIndex),live=next&&this.registry.get(next);
  if(next&&!t?.turned&&!t?.returnSynthetic&&(!live||live.phase==='awaiting')){q.next=next;this.resumePrevious.set(next,eid);if(live)live.previous=eid;}
  if(t&&t.phase!=='cancelled'){t.wingDone=true;t.coupleWait=false;t.replacementPlanned=eid;t.autoEndEvent=null;t.autoEndTurn=false;}
- this.attachReplacementWing(id,q,source,idx);
+ if(!paired)this.attachReplacementWing(id,q,source,idx);
  this.note(q.name+' · Ersatzfahrt für '+sourceName+' ab '+stations[station]+' · Soll '+fmt(start)+' · bereit '+fmt(availableAt));return q;
  }
  stopRows(t){return t.original.filter(p=>p.stop||t.extraCalls?.includes(p.id)).map(p=>t.extraCalls?.includes(p.id)?{...p,stop:true,extraCall:true}:p).concat(t.plan.filter(p=>p.extraCall&&!t.original.some(x=>x.id===p.id)));}
@@ -276,12 +276,18 @@ class Engine{
  if(partner&&(partner.coupledTo||partner.coupledPartner||['cancelled','finished'].includes(partner.phase)||Number.isFinite(partner.actual?.[w.gate]?.dep)||partner.plan.findIndex(p=>p.id===w.gate)<partner.idx))return;
  this.replacementWings.set(id,q.id);this.releasedWings.delete(w.leaderId);
  q.wing=this.effectiveWing(w);q.wingDone=false;this.releasedWings.delete(q.wing.leaderId);
- if(partner){partner.wing=this.effectiveWing(partner.wing||this.wingFor(partner.id));partner.wingDone=false;partner.coupleWait=false;partner.wingShortAt=null;}
+ if(partner){partner.wing=this.effectiveWing(this.wingFor(partner.id)||partner.wing);partner.wingDone=false;partner.coupleWait=partner.phase==='station'&&partner.station===w.gate;partner.wingShortAt=null;}
  }
- replacementStartTargets(t,endStation){if(!t||!this.endTargets(t).some(p=>p.id===endStation&&p.stop))return [];const idx=t.original.findIndex(p=>p.id===endStation);return idx<0?[]:t.original.slice(idx,-1).filter(p=>p.stop).map(p=>({...p}));}
- endWithReplacement(t,station,minutes,name='',startStation=station){if(!t||t.coupledTo||t.coupledPartner||t.replacementOf||t.replacementPlanned||!Number.isInteger(minutes)||minutes<0||minutes>1440||!this.replacementStartTargets(t,station).some(p=>p.id===startStation)||[...this.registry.values()].some(q=>q.replacementOf===t.id&&q.phase!=='cancelled'))return false;
- const closure=this.closuresFor(t)[0];if(closure)t.endReason=closure.reason;
- if(!this.planEnd(t,station,false,true))return false;return this.planReplacement(t.id,startStation,minutes,name);}
+ replacementGroup(t,both=false){if(t?.coupledTo)t=this.registry.get(t.coupledTo);if(!t)return [];const q=t.coupledPartner?this.registry.get(t.coupledPartner):both&&t.wing?this.registry.get(t.wing.partnerId):null;if(t.coupledPartner)return q?[t,q]:[];if(both&&q&&t.station==='TR'&&q.station==='TR'&&t.phase==='station'&&q.phase==='station'&&!Number.isFinite(t.actual?.TR?.dep)&&!Number.isFinite(q.actual?.TR?.dep))return [t,q];return [t];}
+ replacementStartTargets(t,endStation,both=false){const list=this.replacementGroup(t,both);if(!list.length||list.some(q=>!this.endTargets(q).some(p=>p.id===endStation&&p.stop)))return [];const plans=list.map(q=>{const idx=q.original.findIndex(p=>p.id===endStation);return idx<0?[]:q.original.slice(idx,-1).filter(p=>p.stop);});return plans[0].filter(p=>plans.every(plan=>plan.some(x=>x.id===p.id))).map(p=>({...p}));}
+ endWithReplacement(t,station,minutes,name='',startStation=station,both=false){const list=this.replacementGroup(t,both);if(!list.length||!Number.isInteger(minutes)||minutes<0||minutes>1440||!this.replacementStartTargets(t,station,both).some(p=>p.id===startStation)||list.some(q=>q.replacementOf||q.replacementPlanned||[...this.registry.values()].some(r=>r.replacementOf===q.id&&r.phase!=='cancelled')))return false;
+ const paired=list.length===2,wasCoupled=!!list[0].coupledPartner,wings=list.map(q=>q.wing);
+ for(const q of list){const closure=this.closuresFor(q)[0];if(closure)q.endReason=closure.reason;}
+ if(wasCoupled){if(!this.planEnd(list[0],station,false,true))return false;}else for(const q of list)if(!this.planEnd(q,station,false,true))return false;
+ const replacements=list.map(q=>this.planReplacement(q.id,startStation,minutes,paired?'':name,paired));if(replacements.some(q=>!q))return false;
+ if(paired&&wings.every(Boolean)){const w=wings[0],i=w.shared.indexOf(startStation);if(i>=0&&i<w.shared.length-1){const shared=w.shared.slice(i),leaderIndex=wings.findIndex(x=>x.role==='saar'),lead=replacements[leaderIndex<0?0:leaderIndex];for(let j=0;j<list.length;j++){const q=replacements[j],other=replacements[1-j];this.replacementWings.set(list[j].id,q.id);q.wing={...wings[j],gate:startStation,shared,leaderId:lead.id,partnerId:other.id};q.wingDone=false;q.coupleWait=false;this.releasedWings.delete(lead.id);}}}
+ return replacements[0];}
+
  cancelWithReplacement(id,minutes=10,reason='Fahrt fällt vollständig aus'){const t=this.registry.get(id),spec=this.templateFor(id),station=t?.original[0]?.id||spec?.path[0];if(!station||!Number.isInteger(minutes)||minutes<0||minutes>1440)return false;
  if(!this.replacementTargets(id).length){if(t){if(!this.canCancelService(t))return false;this.markCancelled(t,reason);}else if(!this.scheduledDispatch(id,0,reason,true))return false;}
  return this.planReplacement(id,station,minutes);}
