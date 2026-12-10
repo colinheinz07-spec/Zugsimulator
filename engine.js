@@ -232,11 +232,15 @@ class Engine{
  this.note(t.name+' · '+(kind==='extra'?'Zusatzhalt':'Zusätzliche Wartezeit')+' '+stations[id]+' ('+minutes+' min)'+(reason?' · '+reason:''));return true;}
  applyStopControl(t,id,minutes,kind,reason=''){const p=t.plan.find(x=>x.id===id);if(!p)return;const old=kind==='extra'?(p.userExtra?p.extraDwell:0):(p.userHold||0),oldReason=p.userHoldReason;if(kind==='extra'){if(p.stop&&!p.extraCall)return;if(!minutes){if(!p.userExtra||t.endExtraAt===id||t.turnAt===id)return;p.stop=false;delete p.extraCall;delete p.extraDwell;delete p.userExtra;t.extraCalls=(t.extraCalls||[]).filter(x=>x!==id);}else{p.stop=true;p.extraCall=true;p.userExtra=true;p.extraDwell=minutes;t.extraCalls=[...new Set([...(t.extraCalls||[]),id])];}}else{if(!p.stop||p.extraCall)return;p.userHold=minutes;p.userHoldReason=minutes?canonicalReason(reason):'';if(!minutes&&t.reason===oldReason)t.reason='';}
  if(t.phase==='station'&&t.station===id){if(kind==='hold'&&minutes&&reason)this.cause(t,reason);const before=t.ready??this.time;t.ready=Math.max(this.time,p.dep,before-old+minutes,(t.arrival??this.time)+minutes);}else if(t.phase==='awaitingReturn'&&t.station===id)t.ready=Math.max(this.time,p.dep,t.ready-old+minutes);}
+ scheduledStopTargets(id){const t=this.registry.get(id);if(t)return this.stopTargets(t);const p=this.templateFor(id),m=/^D(-?\d+)-(\d+)$/.exec(id||'');if(!p||!m||this.spawned.has(id)||this.pendingCancellations.has(id)||Number(m[1])*1440+p.start<=this.time)return [];const plan=planFor(p,Number(m[1])*1440+p.start);const controls=this.pendingStopControls?.get(id);return plan.slice(0,-1).map(q=>{const c=controls?.get(q.id);return c?.kind==='extra'&&c.minutes?{...q,stop:true,userExtra:true,extraCall:true,extraDwell:c.minutes}:c?.kind==='hold'?{...q,userHold:c.minutes,userHoldReason:c.reason}:q;});}
+ setScheduledStop(id,station,minutes,kind,reason=''){const t=this.registry.get(id);if(t)return this.setStopControl(t,station,minutes,kind,reason);reason=String(reason||'').trim();const p=this.scheduledStopTargets(id).find(q=>q.id===station);if(!p||!Number.isInteger(minutes)||minutes<0||minutes>1440||!['hold','extra'].includes(kind)||kind==='hold'&&(!p.stop||p.extraCall||minutes&&!reason)||kind==='extra'&&((p.stop&&!p.userExtra)||!minutes&&!p.userExtra))return false;
+ this.pendingStopControls??=new Map();const w=this.wingFor(id),ids=[id];if(w&&!this.releasedWings.has(w.leaderId)&&w.shared.includes(station)&&station!==w.end)ids.push(w.partnerId);
+ for(const key of ids){const live=this.registry.get(key);if(live){this.setStopControl(live,station,minutes,kind,reason);continue;}const controls=this.pendingStopControls.get(key)||new Map();if(minutes)controls.set(station,{minutes,kind,reason});else controls.delete(station);this.pendingStopControls.set(key,controls);}return true;}
  addStop(t,id,minutes=2){return this.setStopControl(t,id,minutes,'extra');}
  setHold(t,id,minutes,reason=''){return this.setStopControl(t,id,minutes,'hold',reason);}
  replacementTargets(id){
  const t=this.registry.get(id),spec=this.templateFor(id),m=/^D(-?\d+)-(\d+)$/.exec(id||'');
- if(t?.replacementOf||[...this.registry.values()].some(q=>q.replacementOf===id&&q.phase!=='cancelled'))return [];
+ if(t?.replacementOf||t?.coupledTo||t?.coupledPartner||[...this.registry.values()].some(q=>q.replacementOf===id&&q.phase!=='cancelled'))return [];
  if(t?.phase!=='cancelled'&&!t?.endAt&&!this.pendingCancellations.has(id))return [];
  const plan=t?.original||(spec&&m?planFor(spec,Number(m[1])*1440+spec.start):[]);
  if(plan.length<2)return [];
@@ -252,13 +256,13 @@ class Engine{
  const plan=source.slice(idx).map(p=>({...p}));
  const eid='E'+(this.replacementSerial=(this.replacementSerial||0)+1),sourceName=t?.name||nameFor(spec,Number(m[2]));
  const late=Math.max(0,ready-start),reason=late?'Verspätete Bereitstellung des Zuges':'';
- const q={id:eid,name:String(name).trim().slice(0,60)||sourceName+' Ersatzfahrt',type:t?.type||spec.type,line:t?.line||spec.line,plan,original:plan.map(p=>({...p})),idx:0,station,phase:'awaitingReturn',ready,arrival:Math.max(plan[0].arr,availableAt),delay:late,reason,causes:reason?[reason]:[],start,availableAt,origin:station,destination:plan.at(-1).id,rerouted:false,previous:null,next:null,actual:{},cancelledStops:[],vehicle:'Ersatzfzg '+eid,wingDone:true,replacementOf:id};
+ const q={id:eid,name:String(name).trim().slice(0,60)||sourceName+' Ersatzfahrt',type:t?.type||spec.type,line:t?.line||spec.line,plan,original:plan.map(p=>({...p})),idx:0,station,phase:'awaitingReturn',ready,arrival:Math.max(plan[0].arr,availableAt),delay:late,reason,causes:reason?[reason]:[],start,availableAt,origin:station,destination:plan.at(-1).id,rerouted:false,previous:null,next:null,actual:{},cancelledStops:[],vehicle:'Ersatzfzg '+eid,routeEstimated:!!(t?.routeEstimated||spec?.routeEstimated),foreignSupplement:!!(t?.foreignSupplement||spec?.foreignSupplement),wingDone:true,replacementOf:id};
  this.registry.set(eid,q);this.trains.push(q);
  // A substitute takes over the planned onward vehicle duty, not the failed vehicle's delay.
  const nextIndex=m?this.dayPlan(Number(m[1])).links.next[Number(m[2])]:undefined;
  const next=t?.next||(nextIndex===undefined?null:'D'+m[1]+'-'+nextIndex),live=next&&this.registry.get(next);
  if(next&&!t?.turned&&!t?.returnSynthetic&&(!live||live.phase==='awaiting')){q.next=next;this.resumePrevious.set(next,eid);if(live)live.previous=eid;}
- if(t&&t.phase!=='cancelled'){t.wingDone=true;t.coupleWait=false;t.replacementPlanned=eid;}
+ if(t&&t.phase!=='cancelled'){t.wingDone=true;t.coupleWait=false;t.replacementPlanned=eid;t.autoEndTurn=false;}
  this.attachReplacementWing(id,q,source,idx);
  this.note(q.name+' · Ersatzfahrt für '+sourceName+' ab '+stations[station]+' · Soll '+fmt(start)+' · bereit '+fmt(availableAt));return q;
  }
