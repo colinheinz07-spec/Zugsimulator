@@ -273,10 +273,11 @@ class Engine{
  effectiveWing(w){const map=this.replacementWings;return {...w,partnerId:map?.get(w.partnerId)||w.partnerId,leaderId:map?.get(w.leaderId)||w.leaderId};}
  attachReplacementWing(id,q,source,idx){const w=this.wingFor(id);if(!w||w.south||idx>source.findIndex(p=>p.id===w.gate))return;
  const partner=this.registry.get(w.partnerId);
+ this.replacementWings.set(id,q.id);
  if(partner&&(partner.coupledTo||partner.coupledPartner||['cancelled','finished'].includes(partner.phase)||Number.isFinite(partner.actual?.[w.gate]?.dep)||partner.plan.findIndex(p=>p.id===w.gate)<partner.idx))return;
- this.replacementWings.set(id,q.id);this.releasedWings.delete(w.leaderId);
+ this.releasedWings.delete(w.leaderId);
  q.wing=this.effectiveWing(w);q.wingDone=false;this.releasedWings.delete(q.wing.leaderId);
- if(partner){partner.wing=this.effectiveWing(this.wingFor(partner.id)||partner.wing);partner.wingDone=false;partner.coupleWait=partner.phase==='station'&&partner.station===w.gate;partner.wingShortAt=null;}
+ if(partner){partner.wing=this.effectiveWing(this.wingFor(partner.replacementOf||partner.id)||partner.wing);partner.wingDone=false;partner.coupleWait=partner.phase==='station'&&partner.station===w.gate;partner.wingShortAt=null;}
  }
  replacementGroup(t,both=false){if(t?.coupledTo)t=this.registry.get(t.coupledTo);if(!t)return [];const q=t.coupledPartner?this.registry.get(t.coupledPartner):both&&t.wing?this.registry.get(t.wing.partnerId):null;if(t.coupledPartner)return q?[t,q]:[];if(both&&q&&t.station==='TR'&&q.station==='TR'&&t.phase==='station'&&q.phase==='station'&&!Number.isFinite(t.actual?.TR?.dep)&&!Number.isFinite(q.actual?.TR?.dep))return [t,q];return [t];}
  replacementStartTargets(t,endStation,both=false){const list=this.replacementGroup(t,both);if(!list.length||list.some(q=>!this.endTargets(q).some(p=>p.id===endStation&&p.stop)))return [];const plans=list.map(q=>{const idx=q.original.findIndex(p=>p.id===endStation);return idx<0?[]:q.original.slice(idx,-1).filter(p=>p.stop);});return plans[0].filter(p=>plans.every(plan=>plan.some(x=>x.id===p.id))).map(p=>({...p}));}
